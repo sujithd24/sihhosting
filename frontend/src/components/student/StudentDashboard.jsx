@@ -1,0 +1,512 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Box,
+  Grid,
+  Card,
+  CardContent,
+  Typography,
+  Button,
+  Chip,
+  LinearProgress,
+  Avatar,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemText,
+  IconButton,
+  Tooltip,
+} from '@mui/material';
+import {
+  Person as PersonIcon,
+  ConnectWithoutContact as ConnectIcon,
+  SmartToy as MentorBotIcon,
+  Assignment as AssignmentIcon,
+  Event as EventIcon,
+  TrendingUp as TrendingUpIcon,
+  School as SchoolIcon,
+  Work as WorkIcon,
+  Notifications as NotificationsIcon,
+} from '@mui/icons-material';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { useAuth } from '../../contexts/AuthContext';
+import { projectsAPI, eventsAPI, usersAPI } from '../../services/api';
+import Layout from '../shared/Layout';
+import Sidebar from '../shared/Sidebar';
+import NotificationSnackbar from '../shared/NotificationSnackbar';
+
+/**
+ * Student Dashboard - Main overview page for students
+ * Displays personal stats, recent activities, and quick actions
+ */
+const StudentDashboard = () => {
+  // State management
+  const { user } = useAuth();
+  const [stats, setStats] = useState({
+    appliedProjects: 0,
+    acceptedProjects: 0,
+    completedProjects: 0,
+    connections: 0,
+    mentorQuestions: 0,
+    eventsAttended: 0,
+  });
+  
+  const [recentProjects, setRecentProjects] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [suggestedAlumni, setSuggestedAlumni] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+
+  // Load dashboard data on component mount
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  // Load all dashboard data
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      
+      // Load student's applied projects
+      const projectsResponse = await projectsAPI.getProjects({ 
+        studentId: user?.id,
+        limit: 5 
+      });
+      setRecentProjects(projectsResponse.data.projects || []);
+
+      // Load upcoming events
+      const eventsResponse = await eventsAPI.getEvents({ 
+        status: 'upcoming', 
+        limit: 5,
+        sort: 'date' 
+      });
+      setUpcomingEvents(eventsResponse.data.events || []);
+
+      // Load suggested alumni based on skills/interests
+      const alumniResponse = await usersAPI.getUsers({ 
+        role: 'alumni',
+        limit: 5,
+        sort: 'relevance'
+      });
+      setSuggestedAlumni(alumniResponse.data.users || []);
+
+      // Mock stats for now
+      setStats({
+        appliedProjects: projectsResponse.data.projects?.length || 0,
+        acceptedProjects: projectsResponse.data.projects?.filter(p => p.status === 'accepted').length || 0,
+        completedProjects: projectsResponse.data.projects?.filter(p => p.status === 'completed').length || 0,
+        connections: 12, // Mock data
+        mentorQuestions: 8, // Mock data
+        eventsAttended: 5, // Mock data
+      });
+
+      // Mock notifications
+      setNotifications([
+        { id: 1, message: 'Your project application was accepted!', type: 'success', time: '1 hour ago' },
+        { id: 2, message: 'New alumni connection request', type: 'info', time: '3 hours ago' },
+        { id: 3, message: 'MentorBot answered your question', type: 'success', time: '5 hours ago' },
+        { id: 4, message: 'Event reminder: Tech Talk tomorrow', type: 'info', time: '1 day ago' },
+      ]);
+
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+      showNotification('Failed to load dashboard data', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Show notification
+  const showNotification = (message, type = 'info') => {
+    setNotification({ open: true, message, type });
+  };
+
+  // Handle notification close
+  const handleNotificationClose = () => {
+    setNotification(prev => ({ ...prev, open: false }));
+  };
+
+  // Handle connect with alumni
+  const handleConnectAlumni = async (alumniId) => {
+    try {
+      // In a real app, this would send a connection request
+      showNotification('Connection request sent!', 'success');
+    } catch (error) {
+      console.error('Error sending connection request:', error);
+      showNotification('Failed to send connection request', 'error');
+    }
+  };
+
+  // Data for charts
+  const projectStatusData = [
+    { name: 'Applied', value: stats.appliedProjects, color: '#1976d2' },
+    { name: 'Accepted', value: stats.acceptedProjects, color: '#2e7d32' },
+    { name: 'Completed', value: stats.completedProjects, color: '#ff9800' },
+  ];
+
+  const activityData = [
+    { month: 'Jan', projects: 2, connections: 3 },
+    { month: 'Feb', projects: 3, connections: 5 },
+    { month: 'Mar', projects: 1, connections: 2 },
+    { month: 'Apr', projects: 4, connections: 6 },
+    { month: 'May', projects: 2, connections: 4 },
+    { month: 'Jun', projects: 3, connections: 7 },
+  ];
+
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      {/* Sidebar */}
+      <Sidebar open={true} userRole="student" />
+
+      {/* Main Content */}
+      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px' }}>
+        {/* Header */}
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+          <Box>
+            <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
+              Welcome back, {user?.firstName}!
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              Ready to learn and grow with your alumni network?
+            </Typography>
+          </Box>
+          <Box display="flex" alignItems="center" gap={2}>
+            <Tooltip title="Notifications">
+              <IconButton>
+                <NotificationsIcon />
+              </IconButton>
+            </Tooltip>
+            <Button variant="contained" startIcon={<ConnectIcon />}>
+              Find Alumni
+            </Button>
+          </Box>
+        </Box>
+
+        {loading && <LinearProgress sx={{ mb: 2 }} />}
+
+        {/* Stats Cards */}
+        <Grid container spacing={3} mb={4}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Applied Projects
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.appliedProjects}
+                    </Typography>
+                  </Box>
+                  <AssignmentIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Alumni Connections
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.connections}
+                    </Typography>
+                  </Box>
+                  <ConnectIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Mentor Questions
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.mentorQuestions}
+                    </Typography>
+                  </Box>
+                  <MentorBotIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Events Attended
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.eventsAttended}
+                    </Typography>
+                  </Box>
+                  <EventIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Charts and Activities */}
+        <Grid container spacing={3}>
+          {/* Project Status Chart */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Project Applications
+                </Typography>
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={projectStatusData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={100}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {projectStatusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Activity Trend Chart */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Monthly Activity
+                </Typography>
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={activityData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis />
+                    <RechartsTooltip />
+                    <Bar dataKey="projects" fill="#1976d2" name="Projects" />
+                    <Bar dataKey="connections" fill="#dc004e" name="Connections" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Recent Projects */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">
+                    My Project Applications
+                  </Typography>
+                  <Button size="small" variant="outlined">
+                    View All
+                  </Button>
+                </Box>
+                <List>
+                  {recentProjects.length > 0 ? (
+                    recentProjects.map((project, index) => (
+                      <ListItem key={index} divider={index < recentProjects.length - 1}>
+                        <ListItemAvatar>
+                          <Avatar sx={{ bgcolor: 'primary.main' }}>
+                            <AssignmentIcon />
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={project.title}
+                          secondary={
+                            <Box>
+                              <Typography variant="body2" color="text.secondary">
+                                {project.description}
+                              </Typography>
+                              <Chip 
+                                label={project.status} 
+                                size="small" 
+                                color={
+                                  project.status === 'accepted' ? 'success' :
+                                  project.status === 'rejected' ? 'error' : 'default'
+                                }
+                                sx={{ mt: 0.5 }}
+                              />
+                            </Box>
+                          }
+                        />
+                      </ListItem>
+                    ))
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      No project applications yet. Start applying to projects!
+                    </Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Upcoming Events */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">
+                    Upcoming Events
+                  </Typography>
+                  <Button size="small" variant="outlined">
+                    View All
+                  </Button>
+                </Box>
+                <List>
+                  {upcomingEvents.length > 0 ? (
+                    upcomingEvents.map((event, index) => (
+                      <ListItem key={index} divider={index < upcomingEvents.length - 1}>
+                        <ListItemAvatar>
+                          <Avatar sx={{ bgcolor: 'secondary.main' }}>
+                            <EventIcon />
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={event.title}
+                          secondary={
+                            <Box>
+                              <Typography variant="body2" color="text.secondary">
+                                {new Date(event.date).toLocaleDateString()} at {event.location}
+                              </Typography>
+                              <Chip 
+                                label={event.status} 
+                                size="small" 
+                                color="secondary" 
+                                sx={{ mt: 0.5 }}
+                              />
+                            </Box>
+                          }
+                        />
+                      </ListItem>
+                    ))
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      No upcoming events
+                    </Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Suggested Alumni */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">
+                    Suggested Alumni
+                  </Typography>
+                  <Button size="small" variant="outlined">
+                    View All
+                  </Button>
+                </Box>
+                <List>
+                  {suggestedAlumni.length > 0 ? (
+                    suggestedAlumni.map((alumni, index) => (
+                      <ListItem key={index} divider={index < suggestedAlumni.length - 1}>
+                        <ListItemAvatar>
+                          <Avatar sx={{ bgcolor: 'success.main' }}>
+                            {alumni.firstName?.charAt(0)}{alumni.lastName?.charAt(0)}
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={`${alumni.firstName} ${alumni.lastName}`}
+                          secondary={
+                            <Box>
+                              <Typography variant="body2" color="text.secondary">
+                                {alumni.position} at {alumni.company}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                Batch {alumni.batch}
+                              </Typography>
+                            </Box>
+                          }
+                        />
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => handleConnectAlumni(alumni.id)}
+                        >
+                          Connect
+                        </Button>
+                      </ListItem>
+                    ))
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      No suggested alumni at the moment
+                    </Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Notifications */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">
+                    Recent Notifications
+                  </Typography>
+                  <Button size="small" variant="outlined">
+                    View All
+                  </Button>
+                </Box>
+                <List>
+                  {notifications.map((notification, index) => (
+                    <ListItem key={notification.id} divider={index < notifications.length - 1}>
+                      <ListItemAvatar>
+                        <Avatar sx={{ bgcolor: 'info.main' }}>
+                          <NotificationsIcon />
+                        </Avatar>
+                      </ListItemAvatar>
+                      <ListItemText
+                        primary={notification.message}
+                        secondary={notification.time}
+                      />
+                    </ListItem>
+                  ))}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Notification Snackbar */}
+        <NotificationSnackbar
+          open={notification.open}
+          onClose={handleNotificationClose}
+          message={notification.message}
+          type={notification.type}
+        />
+      </Box>
+    </Box>
+  );
+};
+
+export default StudentDashboard;

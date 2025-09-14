@@ -1,0 +1,250 @@
+import axios from 'axios';
+
+// Base URL for API endpoints - update this to match your backend server
+const API_BASE_URL = 'http://localhost:5002/api';
+
+// Create axios instance with default configuration
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Request interceptor to add JWT token to all requests
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor to handle common errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid, redirect to login
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Authentication API endpoints
+export const authAPI = {
+  // Login user with email, password, and role
+  login: (credentials) => api.post('/auth/login', credentials),
+  
+  // Register new user
+  signup: (userData) => api.post('/auth/signup', userData),
+  
+  // Get current user profile
+  getProfile: () => api.get('/auth/profile'),
+  
+  // Update user profile
+  updateProfile: (userData) => api.put('/auth/profile', userData),
+};
+
+// Users management API (Admin only)
+export const usersAPI = {
+  // Get all users with pagination and filters
+  getUsers: (params) => api.get('/users', { params }),
+  
+  // Get user by ID
+  getUserById: (id) => api.get(`/users/${id}`),
+  
+  // Update user
+  updateUser: (id, userData) => api.put(`/users/${id}`, userData),
+  
+  // Delete user
+  deleteUser: (id) => api.delete(`/users/${id}`),
+  
+  // Block/Unblock user
+  toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
+};
+
+// Events API
+export const eventsAPI = {
+  // Get all events
+  getEvents: (params) => api.get('/events', { params }),
+  
+  // Get event by ID
+  getEventById: (id) => api.get(`/events/${id}`),
+  
+  // Create new event
+  createEvent: (eventData) => api.post('/events', eventData),
+  
+  // Update event
+  updateEvent: (id, eventData) => api.put(`/events/${id}`, eventData),
+  
+  // Delete event
+  deleteEvent: (id) => api.delete(`/events/${id}`),
+  
+  // Register for event
+  registerForEvent: (eventId) => api.post(`/events/${eventId}/register`),
+  
+  // Send event reminder
+  sendEventReminder: (eventId) => api.post(`/events/${eventId}/remind`),
+};
+
+// Projects API
+export const projectsAPI = {
+  // Get all projects
+  getProjects: (params) => api.get('/projects', { params }),
+  
+  // Get project by ID
+  getProjectById: (id) => api.get(`/projects/${id}`),
+  
+  // Create new project
+  createProject: (projectData) => api.post('/projects', projectData),
+  
+  // Update project
+  updateProject: (id, projectData) => api.put(`/projects/${id}`, projectData),
+  
+  // Delete project
+  deleteProject: (id) => api.delete(`/projects/${id}`),
+  
+  // Apply for project
+  applyForProject: (projectId, applicationData) => 
+    api.post(`/projects/${projectId}/apply`, applicationData),
+  
+  // Approve project application
+  approveApplication: (projectId, applicationId) => 
+    api.post(`/projects/${projectId}/applications/${applicationId}/approve`),
+  
+  // Reject project application
+  rejectApplication: (projectId, applicationId) => 
+    api.post(`/projects/${projectId}/applications/${applicationId}/reject`),
+};
+
+// Pods API (Skill Exchange)
+export const podsAPI = {
+  // Get all pods
+  getPods: (params) => api.get('/pods', { params }),
+  
+  // Get pod by ID
+  getPodById: (id) => api.get(`/pods/${id}`),
+  
+  // Create new pod
+  createPod: (podData) => api.post('/pods', podData),
+  
+  // Join pod
+  joinPod: (podId) => api.post(`/pods/${podId}/join`),
+  
+  // Leave pod
+  leavePod: (podId) => api.post(`/pods/${podId}/leave`),
+  
+  // Get user's pods
+  getUserPods: () => api.get('/pods/my-pods'),
+};
+
+// Credits and Badges API
+export const creditsAPI = {
+  // Get user credits
+  getCredits: () => api.get('/credits'),
+  
+  // Get user badges
+  getBadges: () => api.get('/badges'),
+  
+  // Award credits
+  awardCredits: (userId, credits, reason) => 
+    api.post('/credits/award', { userId, credits, reason }),
+  
+  // Redeem credits
+  redeemCredits: (amount, purpose) => 
+    api.post('/credits/redeem', { amount, purpose }),
+};
+
+// Chat API
+export const chatAPI = {
+  // Get chat messages
+  getMessages: (chatId, params) => api.get(`/chat/${chatId}/messages`, { params }),
+  
+  // Send message
+  sendMessage: (chatId, message) => api.post(`/chat/${chatId}/messages`, message),
+  
+  // Get user's chats
+  getUserChats: () => api.get('/chat'),
+  
+  // Create new chat
+  createChat: (participantId) => api.post('/chat', { participantId }),
+  
+  // Delete chat
+  deleteChat: (chatId) => api.delete(`/chat/${chatId}`),
+};
+
+// Analytics API (Admin only)
+export const analyticsAPI = {
+  // Get user analytics
+  getUserAnalytics: (params) => api.get('/analytics/users', { params }),
+  
+  // Get event analytics
+  getEventAnalytics: (params) => api.get('/analytics/events', { params }),
+  
+  // Get project analytics
+  getProjectAnalytics: (params) => api.get('/analytics/projects', { params }),
+  
+  // Get overall platform statistics
+  getPlatformStats: () => api.get('/analytics/platform-stats'),
+};
+
+// Scholarships API
+export const scholarshipsAPI = {
+  // Get all scholarships
+  getScholarships: (params) => api.get('/scholarships', { params }),
+  
+  // Create scholarship
+  createScholarship: (scholarshipData) => api.post('/scholarships', scholarshipData),
+  
+  // Apply for scholarship
+  applyForScholarship: (scholarshipId, applicationData) => 
+    api.post(`/scholarships/${scholarshipId}/apply`, applicationData),
+  
+  // Approve scholarship application
+  approveScholarship: (scholarshipId, applicationId) => 
+    api.post(`/scholarships/${scholarshipId}/applications/${applicationId}/approve`),
+};
+
+// Freelancing API
+export const freelancingAPI = {
+  // Get freelancers
+  getFreelancers: (params) => api.get('/freelancers', { params }),
+  
+  // Create freelancer profile
+  createFreelancerProfile: (profileData) => api.post('/freelancers', profileData),
+  
+  // Update freelancer profile
+  updateFreelancerProfile: (profileData) => api.put('/freelancers/profile', profileData),
+  
+  // Get freelancer by ID
+  getFreelancerById: (id) => api.get(`/freelancers/${id}`),
+  
+  // Contact freelancer
+  contactFreelancer: (freelancerId, message) => 
+    api.post(`/freelancers/${freelancerId}/contact`, { message }),
+};
+
+// MentorBot API
+export const mentorBotAPI = {
+  // Ask question to MentorBot
+  askQuestion: (question) => api.post('/mentor-bot/ask', { question }),
+  
+  // Get question history
+  getQuestionHistory: (params) => api.get('/mentor-bot/history', { params }),
+  
+  // Escalate question to alumni
+  escalateQuestion: (questionId, alumniId) => 
+    api.post(`/mentor-bot/${questionId}/escalate`, { alumniId }),
+};
+
+export default api;

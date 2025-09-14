@@ -1,0 +1,282 @@
+import React from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Divider,
+  Box,
+  Typography,
+  Collapse,
+} from '@mui/material';
+import {
+  Dashboard as DashboardIcon,
+  People as PeopleIcon,
+  Event as EventIcon,
+  Analytics as AnalyticsIcon,
+  School as SchoolIcon,
+  Work as WorkIcon,
+  Chat as ChatIcon,
+  CreditCard as CreditCardIcon,
+  Group as GroupIcon,
+  Assignment as AssignmentIcon,
+  ConnectWithoutContact as ConnectIcon,
+  SmartToy as MentorBotIcon,
+  ExpandLess,
+  ExpandMore,
+} from '@mui/icons-material';
+import { USER_ROLES, ROUTES } from '../../constants';
+
+/**
+ * Sidebar component for navigation
+ * Displays different menu items based on user role
+ */
+const Sidebar = ({ open, onClose, userRole }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [expandedItems, setExpandedItems] = React.useState({});
+
+  // Handle menu item click
+  const handleItemClick = (path) => {
+    navigate(path);
+    if (onClose) onClose();
+  };
+
+  // Handle expandable item toggle
+  const handleExpandClick = (itemKey) => {
+    setExpandedItems(prev => ({
+      ...prev,
+      [itemKey]: !prev[itemKey]
+    }));
+  };
+
+  // Check if current path is active
+  const isActive = (path) => {
+    return location.pathname === path;
+  };
+
+  // Get menu items based on user role
+  const getMenuItems = () => {
+    switch (userRole) {
+      case USER_ROLES.ADMIN:
+        return [
+          {
+            key: 'dashboard',
+            text: 'Dashboard',
+            icon: <DashboardIcon />,
+            path: ROUTES.ADMIN_DASHBOARD,
+          },
+          {
+            key: 'users',
+            text: 'Manage Users',
+            icon: <PeopleIcon />,
+            path: ROUTES.ADMIN_USERS,
+          },
+          {
+            key: 'events',
+            text: 'Events',
+            icon: <EventIcon />,
+            path: ROUTES.ADMIN_EVENTS,
+          },
+          {
+            key: 'analytics',
+            text: 'Analytics',
+            icon: <AnalyticsIcon />,
+            path: ROUTES.ADMIN_ANALYTICS,
+          },
+          {
+            key: 'scholarships',
+            text: 'Scholarships',
+            icon: <SchoolIcon />,
+            path: ROUTES.ADMIN_SCHOLARSHIPS,
+          },
+          {
+            key: 'freelancing',
+            text: 'Freelancing',
+            icon: <WorkIcon />,
+            path: ROUTES.ADMIN_FREELANCING,
+          },
+        ];
+
+      case USER_ROLES.ALUMNI:
+        return [
+          {
+            key: 'dashboard',
+            text: 'Dashboard',
+            icon: <DashboardIcon />,
+            path: ROUTES.ALUMNI_DASHBOARD,
+          },
+          {
+            key: 'profile',
+            text: 'Profile',
+            icon: <PeopleIcon />,
+            path: ROUTES.ALUMNI_PROFILE,
+          },
+          {
+            key: 'pods',
+            text: 'Pods',
+            icon: <GroupIcon />,
+            path: ROUTES.ALUMNI_PODS,
+          },
+          {
+            key: 'projects',
+            text: 'Projects',
+            icon: <AssignmentIcon />,
+            path: ROUTES.ALUMNI_PROJECTS,
+          },
+          {
+            key: 'credits',
+            text: 'Credits',
+            icon: <CreditCardIcon />,
+            path: ROUTES.ALUMNI_CREDITS,
+          },
+          {
+            key: 'events',
+            text: 'Events',
+            icon: <EventIcon />,
+            path: ROUTES.ALUMNI_EVENTS,
+          },
+          {
+            key: 'chat',
+            text: 'Chat',
+            icon: <ChatIcon />,
+            path: ROUTES.ALUMNI_CHAT,
+          },
+          {
+            key: 'freelancing',
+            text: 'Freelancing',
+            icon: <WorkIcon />,
+            path: ROUTES.ALUMNI_FREELANCING,
+          },
+        ];
+
+      case USER_ROLES.STUDENT:
+        return [
+          {
+            key: 'dashboard',
+            text: 'Dashboard',
+            icon: <DashboardIcon />,
+            path: ROUTES.STUDENT_DASHBOARD,
+          },
+          {
+            key: 'profile',
+            text: 'Profile',
+            icon: <PeopleIcon />,
+            path: ROUTES.STUDENT_PROFILE,
+          },
+          {
+            key: 'connect',
+            text: 'Connect',
+            icon: <ConnectIcon />,
+            path: ROUTES.STUDENT_CONNECT,
+          },
+          {
+            key: 'mentor-bot',
+            text: 'MentorBot',
+            icon: <MentorBotIcon />,
+            path: ROUTES.STUDENT_MENTOR_BOT,
+          },
+          {
+            key: 'projects',
+            text: 'Projects',
+            icon: <AssignmentIcon />,
+            path: ROUTES.STUDENT_PROJECTS,
+          },
+          {
+            key: 'events',
+            text: 'Events',
+            icon: <EventIcon />,
+            path: ROUTES.STUDENT_EVENTS,
+          },
+        ];
+
+      default:
+        return [];
+    }
+  };
+
+  const menuItems = getMenuItems();
+
+  return (
+    <Drawer
+      variant="persistent"
+      anchor="left"
+      open={open}
+      sx={{
+        width: 280,
+        flexShrink: 0,
+        '& .MuiDrawer-paper': {
+          width: 280,
+          boxSizing: 'border-box',
+          bgcolor: 'background.paper',
+          borderRight: 1,
+          borderColor: 'divider',
+        },
+      }}
+    >
+      {/* Sidebar Header */}
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Typography variant="h6" component="div" sx={{ fontWeight: 'bold' }}>
+          {userRole === USER_ROLES.ADMIN ? 'Admin Panel' : 
+           userRole === USER_ROLES.ALUMNI ? 'Alumni Portal' : 
+           'Student Portal'}
+        </Typography>
+      </Box>
+
+      {/* Navigation Menu */}
+      <List sx={{ px: 1, py: 2 }}>
+        {menuItems.map((item) => (
+          <ListItem key={item.key} disablePadding sx={{ mb: 0.5 }}>
+            <ListItemButton
+              onClick={() => handleItemClick(item.path)}
+              selected={isActive(item.path)}
+              sx={{
+                borderRadius: 1,
+                '&.Mui-selected': {
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
+                  '&:hover': {
+                    bgcolor: 'primary.dark',
+                  },
+                  '& .MuiListItemIcon-root': {
+                    color: 'primary.contrastText',
+                  },
+                },
+                '&:hover': {
+                  bgcolor: 'action.hover',
+                },
+              }}
+            >
+              <ListItemIcon
+                sx={{
+                  color: isActive(item.path) ? 'primary.contrastText' : 'text.secondary',
+                }}
+              >
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText 
+                primary={item.text}
+                primaryTypographyProps={{
+                  fontSize: '0.9rem',
+                  fontWeight: isActive(item.path) ? 'bold' : 'normal',
+                }}
+              />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </List>
+
+      {/* Sidebar Footer */}
+      <Box sx={{ mt: 'auto', p: 2, borderTop: 1, borderColor: 'divider' }}>
+        <Typography variant="caption" color="text.secondary" display="block" textAlign="center">
+          Alumni Network Platform v1.0
+        </Typography>
+      </Box>
+    </Drawer>
+  );
+};
+
+export default Sidebar;
