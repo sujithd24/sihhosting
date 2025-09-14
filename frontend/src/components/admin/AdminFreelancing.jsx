@@ -70,88 +70,16 @@ const AdminFreelancing = () => {
   const loadFreelancingData = async () => {
     try {
       setLoading(true);
-      // Mock data for freelancers
-      const mockFreelancers = [
-        {
-          id: '1',
-          name: 'Sarah Wilson',
-          email: 'sarah@alumni.com',
-          skills: ['React', 'Node.js', 'MongoDB'],
-          hourlyRate: 75,
-          experience: '5 years',
-          status: 'active',
-          completedProjects: 12,
-          rating: 4.8,
-          profileImage: null,
-        },
-        {
-          id: '2',
-          name: 'David Brown',
-          email: 'david@alumni.com',
-          skills: ['Python', 'Django', 'AWS'],
-          hourlyRate: 90,
-          experience: '7 years',
-          status: 'active',
-          completedProjects: 18,
-          rating: 4.9,
-          profileImage: null,
-        },
-        {
-          id: '3',
-          name: 'Lisa Davis',
-          email: 'lisa@alumni.com',
-          skills: ['UI/UX Design', 'Figma', 'Adobe Creative Suite'],
-          hourlyRate: 60,
-          experience: '4 years',
-          status: 'inactive',
-          completedProjects: 8,
-          rating: 4.7,
-          profileImage: null,
-        },
-      ];
+      // Load real freelancers data
+      const freelancersResponse = await freelancingAPI.getFreelancers({
+        search: searchTerm,
+        status: statusFilter === 'all' ? '' : statusFilter
+      });
+      setFreelancers(freelancersResponse.data.freelancers || []);
 
-      // Mock data for projects
-      const mockProjects = [
-        {
-          id: '1',
-          title: 'E-commerce Website Development',
-          description: 'Full-stack e-commerce platform with React and Node.js',
-          client: 'Tech Startup Inc.',
-          freelancer: 'Sarah Wilson',
-          budget: 5000,
-          status: 'in_progress',
-          startDate: new Date('2024-01-15'),
-          deadline: new Date('2024-03-15'),
-          category: 'Web Development',
-        },
-        {
-          id: '2',
-          title: 'Mobile App Design',
-          description: 'UI/UX design for a mobile banking application',
-          client: 'Finance Corp',
-          freelancer: 'Lisa Davis',
-          budget: 3000,
-          status: 'completed',
-          startDate: new Date('2024-01-01'),
-          deadline: new Date('2024-02-01'),
-          category: 'Design',
-        },
-        {
-          id: '3',
-          title: 'Data Analysis Dashboard',
-          description: 'Python-based analytics dashboard for business intelligence',
-          client: 'Analytics Ltd',
-          freelancer: 'David Brown',
-          budget: 4000,
-          status: 'pending',
-          startDate: new Date('2024-02-01'),
-          deadline: new Date('2024-04-01'),
-          category: 'Data Science',
-        },
-      ];
-
-      setFreelancers(mockFreelancers);
-      setProjects(mockProjects);
+      // Load real projects data (if available)
+      // For now, we'll use an empty array as projects are managed separately
+      setProjects([]);
     } catch (error) {
       console.error('Error loading freelancing data:', error);
       showNotification('Failed to load freelancing data', 'error');
@@ -259,7 +187,7 @@ const AdminFreelancing = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

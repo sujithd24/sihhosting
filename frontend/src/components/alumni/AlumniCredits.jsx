@@ -58,115 +58,44 @@ const AlumniCredits = () => {
   const loadCreditsData = async () => {
     try {
       setLoading(true);
-      // Mock data for credits and badges
-      const mockCredits = 1250;
-      const mockBadges = [
-        {
-          id: '1',
-          name: 'Mentor Master',
-          description: 'Mentored 10+ students',
-          icon: 'mentor',
-          earned: true,
-          earnedDate: new Date('2024-01-15'),
-          rarity: 'rare',
-          credits: 200
-        },
-        {
-          id: '2',
-          name: 'Project Creator',
-          description: 'Created 5+ projects for students',
-          icon: 'project',
-          earned: true,
-          earnedDate: new Date('2024-01-20'),
-          rarity: 'common',
-          credits: 100
-        },
-        {
-          id: '3',
-          name: 'Event Organizer',
-          description: 'Organized 3+ events',
-          icon: 'event',
-          earned: true,
-          earnedDate: new Date('2024-02-01'),
-          rarity: 'uncommon',
-          credits: 150
-        },
-        {
-          id: '4',
-          name: 'Scholarship Contributor',
-          description: 'Contributed to student scholarships',
-          icon: 'scholarship',
-          earned: false,
-          rarity: 'rare',
-          credits: 300
-        },
-        {
-          id: '5',
-          name: 'Pod Leader',
-          description: 'Led 2+ skill exchange pods',
-          icon: 'pod',
-          earned: false,
-          rarity: 'uncommon',
-          credits: 120
-        },
-        {
-          id: '6',
-          name: 'Profile Complete',
-          description: 'Completed 100% of profile',
-          icon: 'profile',
-          earned: true,
-          earnedDate: new Date('2024-01-10'),
-          rarity: 'common',
-          credits: 50
-        }
-      ];
+      
+      // Load credits from API
+      const creditsResponse = await creditsAPI.getCredits();
+      const creditsData = creditsResponse.data.credits || 0;
+      
+      // Load badges from API
+      const badgesResponse = await creditsAPI.getBadges();
+      const badgesData = badgesResponse.data.badges || [];
+      
+      // Transform badges data
+      const transformedBadges = badgesData.map(badge => ({
+        id: badge._id,
+        name: badge.name || '',
+        description: badge.description || '',
+        icon: badge.icon || '',
+        earned: badge.earned || false,
+        earnedDate: badge.earnedDate ? new Date(badge.earnedDate) : null,
+        rarity: badge.rarity || '',
+        credits: badge.credits || 0
+      }));
+      
+      // Load transactions from API
+      const transactionsResponse = await creditsAPI.getTransactions();
+      const transactionsData = transactionsResponse.data.transactions || [];
+      
+      // Transform transactions data
+      const transformedTransactions = transactionsData.map(transaction => ({
+        id: transaction._id,
+        type: transaction.type || '',
+        amount: transaction.amount || 0,
+        description: transaction.description || '',
+        date: transaction.createdAt ? new Date(transaction.createdAt) : null,
+        category: transaction.category || ''
+      }));
 
-      const mockTransactions = [
-        {
-          id: '1',
-          type: 'earned',
-          amount: 50,
-          description: 'Mentoring session with student',
-          date: new Date('2024-02-10'),
-          category: 'mentoring'
-        },
-        {
-          id: '2',
-          type: 'earned',
-          amount: 100,
-          description: 'Project completion bonus',
-          date: new Date('2024-02-08'),
-          category: 'project'
-        },
-        {
-          id: '3',
-          type: 'earned',
-          amount: 25,
-          description: 'Event participation',
-          date: new Date('2024-02-05'),
-          category: 'event'
-        },
-        {
-          id: '4',
-          type: 'redeemed',
-          amount: -200,
-          description: 'Redeemed for premium features',
-          date: new Date('2024-01-28'),
-          category: 'redemption'
-        },
-        {
-          id: '5',
-          type: 'earned',
-          amount: 30,
-          description: 'Pod activity participation',
-          date: new Date('2024-01-25'),
-          category: 'pod'
-        }
-      ];
-
-      setCredits(mockCredits);
-      setBadges(mockBadges);
-      setTransactions(mockTransactions);
+      setCredits(creditsData);
+      setBadges(transformedBadges);
+      setTransactions(transformedTransactions);
     } catch (error) {
       console.error('Error loading credits data:', error);
       showNotification('Failed to load credits data', 'error');
@@ -262,7 +191,7 @@ const AlumniCredits = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

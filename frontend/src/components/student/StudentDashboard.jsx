@@ -15,6 +15,8 @@ import {
   ListItemText,
   IconButton,
   Tooltip,
+  Drawer,
+  Badge,
 } from '@mui/material';
 import {
   Person as PersonIcon,
@@ -26,6 +28,8 @@ import {
   School as SchoolIcon,
   Work as WorkIcon,
   Notifications as NotificationsIcon,
+  Message as MessageIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,6 +37,8 @@ import { projectsAPI, eventsAPI, usersAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import ChatList from '../shared/ChatList';
+import RealTimeChat from '../shared/RealTimeChat';
 
 /**
  * Student Dashboard - Main overview page for students
@@ -56,6 +62,10 @@ const StudentDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  
+  // Chat state
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   // Load dashboard data on component mount
   useEffect(() => {
@@ -126,6 +136,20 @@ const StudentDashboard = () => {
     setNotification(prev => ({ ...prev, open: false }));
   };
 
+  // Chat handlers
+  const handleChatOpen = () => {
+    setChatOpen(true);
+  };
+
+  const handleChatClose = () => {
+    setChatOpen(false);
+    setSelectedUser(null);
+  };
+
+  const handleUserSelect = (user) => {
+    setSelectedUser(user);
+  };
+
   // Handle connect with alumni
   const handleConnectAlumni = async (alumniId) => {
     try {
@@ -154,12 +178,12 @@ const StudentDashboard = () => {
   ];
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <Sidebar open={true} userRole="student" />
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        {/* Sidebar */}
+        <Sidebar open={true} userRole="student" />
 
-      {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+        {/* Main Content */}
+        <Box component="main" sx={{ flexGrow: 1, p: 3,maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Box>
@@ -171,6 +195,18 @@ const StudentDashboard = () => {
             </Typography>
           </Box>
           <Box display="flex" alignItems="center" gap={2}>
+            <Tooltip title="Messages">
+              <IconButton 
+                onClick={handleChatOpen}
+                sx={{ 
+                  bgcolor: 'secondary.main', 
+                  color: 'white', 
+                  '&:hover': { bgcolor: 'secondary.dark' }
+                }}
+              >
+                <MessageIcon />
+              </IconButton>
+            </Tooltip>
             <Tooltip title="Notifications">
               <IconButton>
                 <NotificationsIcon />
@@ -504,8 +540,40 @@ const StudentDashboard = () => {
           message={notification.message}
           type={notification.type}
         />
+
+        {/* Chat Drawer */}
+        <Drawer
+          anchor="right"
+          open={chatOpen}
+          onClose={handleChatClose}
+          sx={{
+            '& .MuiDrawer-paper': {
+              width: 350,
+              boxSizing: 'border-box',
+            },
+          }}
+        >
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Typography variant="h6">Messages</Typography>
+            <IconButton onClick={handleChatClose}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <ChatList 
+            onUserSelect={handleUserSelect}
+            selectedUserId={selectedUser?._id}
+          />
+        </Drawer>
+
+        {/* Real-time Chat */}
+        <RealTimeChat
+          open={!!selectedUser}
+          onClose={() => setSelectedUser(null)}
+          selectedUser={selectedUser}
+        />
       </Box>
     </Box>
+    
   );
 };
 

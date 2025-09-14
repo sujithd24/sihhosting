@@ -57,46 +57,26 @@ const AlumniEvents = () => {
   const loadEvents = async () => {
     try {
       setLoading(true);
-      // Mock data
-      const mockEvents = [
-        {
-          id: '1',
-          title: 'Tech Meetup 2024',
-          description: 'Annual technology meetup for alumni and students',
-          date: new Date('2024-03-15'),
-          location: 'Virtual',
-          maxParticipants: 100,
-          currentParticipants: 45,
-          status: 'upcoming',
-          category: 'Technology',
-          organizer: 'Alumni Association',
-        },
-        {
-          id: '2',
-          title: 'Career Guidance Session',
-          description: 'Get career advice from industry experts',
-          date: new Date('2024-03-20'),
-          location: 'Campus Auditorium',
-          maxParticipants: 50,
-          currentParticipants: 23,
-          status: 'upcoming',
-          category: 'Career',
-          organizer: 'Career Services',
-        },
-        {
-          id: '3',
-          title: 'Networking Dinner',
-          description: 'Connect with fellow alumni over dinner',
-          date: new Date('2024-02-28'),
-          location: 'Grand Hotel',
-          maxParticipants: 30,
-          currentParticipants: 30,
-          status: 'completed',
-          category: 'Networking',
-          organizer: 'Alumni Association',
-        },
-      ];
-      setEvents(mockEvents);
+      
+      // Load events from API
+      const response = await eventsAPI.getEvents({ limit: 20 });
+      const eventsData = response.data.events || [];
+      
+      // Transform API data to match component expectations
+      const transformedEvents = eventsData.map(event => ({
+        id: event._id,
+        title: event.title,
+        description: event.description || '',
+        date: new Date(event.date),
+        location: event.location || '',
+        maxParticipants: event.maxParticipants || 0,
+        currentParticipants: event.participants || 0,
+        status: event.status || '',
+        category: event.category || '',
+        organizer: event.organizer || '',
+      }));
+      
+      setEvents(transformedEvents);
     } catch (error) {
       console.error('Error loading events:', error);
       showNotification('Failed to load events', 'error');
@@ -107,22 +87,23 @@ const AlumniEvents = () => {
 
   const loadMyEvents = async () => {
     try {
-      // Mock data for registered events
-      const mockMyEvents = [
-        {
-          id: '1',
-          title: 'Tech Meetup 2024',
-          date: new Date('2024-03-15'),
-          status: 'registered',
-        },
-        {
-          id: '4',
-          title: 'Workshop: React Advanced',
-          date: new Date('2024-02-25'),
-          status: 'attended',
-        },
-      ];
-      setMyEvents(mockMyEvents);
+      // Load user's registered events from API
+      const response = await eventsAPI.getMyEvents();
+      const myEventsData = response.data.events || [];
+      
+      // Transform API data to match component expectations
+      const transformedMyEvents = myEventsData.map(event => ({
+        id: event._id,
+        title: event.title,
+        description: event.description || '',
+        date: new Date(event.date),
+        location: event.location || '',
+        status: event.status || '',
+        category: event.category || '',
+        organizer: event.organizer || '',
+      }));
+      
+      setMyEvents(transformedMyEvents);
     } catch (error) {
       console.error('Error loading my events:', error);
     }
@@ -138,23 +119,31 @@ const AlumniEvents = () => {
 
   const handleRegisterEvent = async (event) => {
     try {
-      // In a real app, you would call the API to register for the event
-      showNotification(`Registered for ${event.title}`, 'success');
+      // Call API to register for the event
+      await eventsAPI.registerForEvent(event.id);
+      showNotification(`Successfully registered for ${event.title}`, 'success');
+      
+      // Reload events to update participant count
+      loadEvents();
       loadMyEvents();
     } catch (error) {
       console.error('Error registering for event:', error);
-      showNotification('Failed to register for event', 'error');
+      showNotification(error.response?.data?.message || 'Failed to register for event', 'error');
     }
   };
 
   const handleUnregisterEvent = async (event) => {
     try {
-      // In a real app, you would call the API to unregister from the event
-      showNotification(`Unregistered from ${event.title}`, 'info');
+      // Call API to unregister from the event
+      await eventsAPI.unregisterFromEvent(event.id);
+      showNotification(`Successfully unregistered from ${event.title}`, 'info');
+      
+      // Reload events to update participant count
+      loadEvents();
       loadMyEvents();
     } catch (error) {
       console.error('Error unregistering from event:', error);
-      showNotification('Failed to unregister from event', 'error');
+      showNotification(error.response?.data?.message || 'Failed to unregister from event', 'error');
     }
   };
 
@@ -188,7 +177,7 @@ const AlumniEvents = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3,maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

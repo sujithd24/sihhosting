@@ -76,10 +76,14 @@ const AdminEvents = () => {
         status: statusFilter,
       });
       console.log('Events response:', response.data);
-      setEvents(response.data.events || []);
+      // Ensure we're setting the events array correctly
+      const eventsData = response.data?.events || response.data || [];
+      setEvents(Array.isArray(eventsData) ? eventsData : []);
     } catch (error) {
       console.error('Error loading events:', error);
       showNotification('Failed to load events', 'error');
+      // Set empty array on error to prevent display issues
+      setEvents([]);
     } finally {
       setLoading(false);
     }
@@ -216,7 +220,7 @@ const AdminEvents = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3,maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

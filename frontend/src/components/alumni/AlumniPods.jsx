@@ -33,7 +33,6 @@ import {
   Group as GroupIcon,
   Person as PersonIcon,
   Add as AddIcon,
-  Join as JoinIcon,
   ExitToApp as LeaveIcon,
   Schedule as ScheduleIcon,
   VideoCall as VideoCallIcon,
@@ -83,66 +82,28 @@ const AlumniPods = () => {
   const loadPods = async () => {
     try {
       setLoading(true);
-      // Mock data for pods
-      const mockPods = [
-        {
-          id: '1',
-          name: 'React & Node.js Masters',
-          description: 'Advanced full-stack development with React and Node.js. Perfect for building scalable web applications.',
-          skills: ['React', 'Node.js', 'JavaScript', 'MongoDB'],
-          members: 4,
-          maxMembers: 6,
-          meetingFrequency: 'weekly',
-          nextMeeting: new Date('2024-02-15T18:00:00'),
-          createdBy: 'Sarah Wilson',
-          status: 'active',
-          difficulty: 'Advanced',
-          category: 'Web Development'
-        },
-        {
-          id: '2',
-          name: 'Data Science & ML Enthusiasts',
-          description: 'Exploring machine learning algorithms and data analysis techniques. Great for both beginners and experts.',
-          skills: ['Python', 'Machine Learning', 'Data Analysis', 'TensorFlow'],
-          members: 5,
-          maxMembers: 8,
-          meetingFrequency: 'bi-weekly',
-          nextMeeting: new Date('2024-02-18T16:00:00'),
-          createdBy: 'David Brown',
-          status: 'active',
-          difficulty: 'Intermediate',
-          category: 'Data Science'
-        },
-        {
-          id: '3',
-          name: 'UI/UX Design Collective',
-          description: 'Design thinking, user research, and modern design tools. Creating beautiful and functional interfaces.',
-          skills: ['Figma', 'UI/UX Design', 'User Research', 'Adobe Creative Suite'],
-          members: 3,
-          maxMembers: 5,
-          meetingFrequency: 'weekly',
-          nextMeeting: new Date('2024-02-16T17:00:00'),
-          createdBy: 'Lisa Davis',
-          status: 'active',
-          difficulty: 'Beginner',
-          category: 'Design'
-        },
-        {
-          id: '4',
-          name: 'Mobile App Development',
-          description: 'iOS and Android app development using modern frameworks and best practices.',
-          skills: ['React Native', 'Flutter', 'Swift', 'Kotlin'],
-          members: 6,
-          maxMembers: 6,
-          meetingFrequency: 'weekly',
-          nextMeeting: new Date('2024-02-17T19:00:00'),
-          createdBy: 'Mike Johnson',
-          status: 'active',
-          difficulty: 'Intermediate',
-          category: 'Mobile Development'
-        }
-      ];
-      setPods(mockPods);
+      
+      // Load all pods from API
+      const response = await podsAPI.getPods({ limit: 20 });
+      const podsData = response.data.pods || [];
+      
+      // Transform API data to match component expectations
+      const transformedPods = podsData.map(pod => ({
+        id: pod._id,
+        name: pod.name,
+        description: pod.description || 'No description available',
+        skills: pod.skills || [],
+        members: pod.members ? pod.members.length : 0,
+        maxMembers: pod.maxMembers || 10,
+        meetingFrequency: pod.meetingFrequency || '',
+        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : null,
+        createdBy: pod.createdBy ? `${pod.createdBy.firstName} ${pod.createdBy.lastName}` : '',
+        status: pod.status || '',
+        difficulty: pod.difficulty || '',
+        category: pod.category || ''
+      }));
+      
+      setPods(transformedPods);
     } catch (error) {
       console.error('Error loading pods:', error);
       showNotification('Failed to load pods', 'error');
@@ -153,28 +114,24 @@ const AlumniPods = () => {
 
   const loadMyPods = async () => {
     try {
-      // Mock data for my pods
-      const mockMyPods = [
-        {
-          id: '1',
-          name: 'React & Node.js Masters',
-          role: 'mentor',
-          joinedDate: new Date('2024-01-15'),
-          meetingsAttended: 4,
-          nextMeeting: new Date('2024-02-15T18:00:00'),
-        },
-        {
-          id: '2',
-          name: 'Data Science & ML Enthusiasts',
-          role: 'member',
-          joinedDate: new Date('2024-01-20'),
-          meetingsAttended: 2,
-          nextMeeting: new Date('2024-02-18T16:00:00'),
-        }
-      ];
-      setMyPods(mockMyPods);
+      // Load user's pods from API
+      const response = await podsAPI.getUserPods();
+      const myPodsData = response.data.pods || [];
+      
+      // Transform API data to match component expectations
+      const transformedMyPods = myPodsData.map(pod => ({
+        id: pod._id,
+        name: pod.name,
+        role: pod.role || '',
+        joinedDate: pod.joinedDate ? new Date(pod.joinedDate) : null,
+        meetingsAttended: pod.meetingsAttended || 0,
+        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : null
+      }));
+      
+      setMyPods(transformedMyPods);
     } catch (error) {
       console.error('Error loading my pods:', error);
+      showNotification('Failed to load your pods', 'error');
     }
   };
 
@@ -287,7 +244,7 @@ const AlumniPods = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

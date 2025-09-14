@@ -57,32 +57,29 @@ const AlumniProfile = () => {
   const loadProfile = async () => {
     try {
       setLoading(true);
-      // In a real app, this would fetch from API
-      const mockProfile = {
-        firstName: user?.firstName || 'John',
-        lastName: user?.lastName || 'Doe',
-        email: user?.email || 'john@alumni.com',
-        phone: '+1 (555) 123-4567',
-        batch: user?.batch || '2020',
-        company: user?.company || 'Tech Corp',
-        position: user?.position || 'Senior Developer',
-        skills: user?.skills || ['React', 'Node.js', 'MongoDB', 'JavaScript'],
-        linkedin: user?.linkedin || 'https://linkedin.com/in/johndoe',
-        github: user?.github || 'https://github.com/johndoe',
-        bio: 'Experienced software developer with 5+ years in full-stack development. Passionate about mentoring students and contributing to the tech community.',
-        location: 'San Francisco, CA',
-        website: 'https://johndoe.dev',
-        experience: '5 years',
-        education: 'Bachelor of Computer Science',
-        achievements: [
-          'Led development of 3 major products',
-          'Mentored 15+ students',
-          'Open source contributor',
-          'Tech conference speaker'
-        ]
+      
+      // Use real user data from auth context
+      const realProfile = {
+        firstName: user?.firstName || '',
+        lastName: user?.lastName || '',
+        email: user?.email || '',
+        phone: user?.phone || '',
+        batch: user?.batch || '',
+        company: user?.company || '',
+        position: user?.position || '',
+        skills: user?.skills || [],
+        linkedin: user?.linkedin || '',
+        github: user?.github || '',
+        bio: user?.bio || '',
+        location: user?.location || '',
+        website: user?.website || '',
+        experience: user?.experience || '',
+        education: user?.education || '',
+        achievements: user?.achievements || []
       };
-      setProfile(mockProfile);
-      setProfileData(mockProfile);
+      
+      setProfile(realProfile);
+      setProfileData(realProfile);
     } catch (error) {
       console.error('Error loading profile:', error);
       showNotification('Failed to load profile', 'error');
@@ -112,14 +109,25 @@ const AlumniProfile = () => {
   const handleSave = async () => {
     try {
       setSaving(true);
-      // In a real app, this would update via API
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
-      setProfile({ ...profileData });
-      setEditing(false);
-      showNotification('Profile updated successfully!', 'success');
+      
+      // Call API to update profile
+      const response = await usersAPI.updateUser(user.id, profileData);
+      
+      if (response.data.success) {
+        // Update local profile state
+        setProfile({ ...profileData });
+        setEditing(false);
+        showNotification('Profile updated successfully!', 'success');
+        
+        // Update user context with new data
+        // Note: In a real app, you might want to update the auth context here
+        // or reload the user data from the server
+      } else {
+        showNotification('Failed to update profile', 'error');
+      }
     } catch (error) {
       console.error('Error saving profile:', error);
-      showNotification('Failed to save profile', 'error');
+      showNotification(error.response?.data?.message || 'Failed to save profile', 'error');
     } finally {
       setSaving(false);
     }
@@ -146,7 +154,7 @@ const AlumniProfile = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3,  maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
