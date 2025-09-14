@@ -4,17 +4,21 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-
 const app = express();
+// Load from .env
 const PORT = process.env.PORT || 5002;
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+const MONGODB_URI = process.env.MONGODB_URI;
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// MongoDB connection
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://kavyaal23_db_user:kd%40al137@aluminidats.rfiyotw.mongodb.net/?retryWrites=true&w=majority&appName=aluminidats';
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
 
 // In-memory storage for development when MongoDB is not available
 let inMemoryUsers = [];

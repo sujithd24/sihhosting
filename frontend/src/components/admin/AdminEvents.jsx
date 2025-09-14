@@ -75,6 +75,7 @@ const AdminEvents = () => {
         search: searchTerm,
         status: statusFilter,
       });
+      console.log('Events response:', response.data);
       setEvents(response.data.events || []);
     } catch (error) {
       console.error('Error loading events:', error);
@@ -138,7 +139,7 @@ const AdminEvents = () => {
   // Handle send reminder
   const handleSendReminder = async (event) => {
     try {
-      await eventsAPI.sendEventReminder(event.id);
+      await eventsAPI.sendEventReminder(event._id || event.id);
       showNotification('Reminder sent successfully', 'success');
     } catch (error) {
       console.error('Error sending reminder:', error);
@@ -150,7 +151,7 @@ const AdminEvents = () => {
   const handleConfirmAction = async () => {
     try {
       if (confirmAction === 'delete') {
-        await eventsAPI.deleteEvent(selectedEvent.id);
+        await eventsAPI.deleteEvent(selectedEvent._id || selectedEvent.id);
         showNotification('Event deleted successfully', 'success');
       }
       
@@ -174,15 +175,19 @@ const AdminEvents = () => {
   const handleEventDialogSave = async (eventData) => {
     try {
       if (selectedEvent) {
-        await eventsAPI.updateEvent(selectedEvent.id, eventData);
+        await eventsAPI.updateEvent(selectedEvent._id || selectedEvent.id, eventData);
         showNotification('Event updated successfully', 'success');
       } else {
-        await eventsAPI.createEvent(eventData);
+        const response = await eventsAPI.createEvent(eventData);
+        console.log('Event created:', response.data);
         showNotification('Event created successfully', 'success');
       }
       setEventDialogOpen(false);
       setSelectedEvent(null);
-      loadEvents();
+      // Reload events after a short delay to ensure backend has processed the request
+      setTimeout(() => {
+        loadEvents();
+      }, 500);
     } catch (error) {
       console.error('Error saving event:', error);
       showNotification('Failed to save event', 'error');
@@ -211,7 +216,7 @@ const AdminEvents = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -309,71 +314,81 @@ const AdminEvents = () => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {events.map((event) => (
-                    <TableRow key={event.id}>
-                      <TableCell>
-                        <Box display="flex" alignItems="center" gap={1}>
-                          <EventIcon color="primary" />
-                          <Box>
-                            <Typography variant="subtitle2">
-                              {event.title}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {event.description}
-                            </Typography>
+                  {events.length > 0 ? (
+                    events.map((event) => (
+                      <TableRow key={event._id || event.id}>
+                        <TableCell>
+                          <Box display="flex" alignItems="center" gap={1}>
+                            <EventIcon color="primary" />
+                            <Box>
+                              <Typography variant="subtitle2">
+                                {event.title}
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                {event.description}
+                              </Typography>
+                            </Box>
                           </Box>
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2">
-                          {new Date(event.date).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2">
+                            {new Date(event.date).toLocaleDateString()}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {new Date(event.date).toLocaleTimeString()}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>{event.location}</TableCell>
+                        <TableCell>{event.targetBatch}</TableCell>
+                        <TableCell>{event.participants || event.currentParticipants || 0}</TableCell>
+                        <TableCell>
+                          <Chip
+                            label={event.status}
+                            color={getStatusColor(event.status)}
+                            size="small"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Box>
+                            <Tooltip title="Edit Event">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleEditEvent(event)}
+                              >
+                                <EditIcon />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Send Reminder">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleSendReminder(event)}
+                                disabled={event.status === EVENT_STATUS.COMPLETED}
+                              >
+                                <SendIcon />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Delete Event">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDeleteEvent(event)}
+                                color="error"
+                              >
+                                <DeleteIcon />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={7} align="center">
+                        <Typography variant="body2" color="text.secondary">
+                          No events found. Create your first event!
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {new Date(event.date).toLocaleTimeString()}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{event.location}</TableCell>
-                      <TableCell>{event.targetBatch}</TableCell>
-                      <TableCell>{event.participants || 0}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={event.status}
-                          color={getStatusColor(event.status)}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Box>
-                          <Tooltip title="Edit Event">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleEditEvent(event)}
-                            >
-                              <EditIcon />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Send Reminder">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleSendReminder(event)}
-                              disabled={event.status === EVENT_STATUS.COMPLETED}
-                            >
-                              <SendIcon />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Delete Event">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleDeleteEvent(event)}
-                              color="error"
-                            >
-                              <DeleteIcon />
-                            </IconButton>
-                          </Tooltip>
-                        </Box>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>

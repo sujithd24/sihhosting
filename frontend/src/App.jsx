@@ -12,8 +12,22 @@ import Signup from './components/auth/Signup';
 import AdminDashboard from './components/admin/AdminDashboard';
 import AdminUsers from './components/admin/AdminUsers';
 import AdminEvents from './components/admin/AdminEvents';
+import AdminAnalytics from './components/admin/AdminAnalytics';
+import AdminScholarships from './components/admin/AdminScholarships';
+import AdminFreelancing from './components/admin/AdminFreelancing';
 import AlumniDashboard from './components/alumni/AlumniDashboard';
+import AlumniProfile from './components/alumni/AlumniProfile';
+import AlumniPods from './components/alumni/AlumniPods';
+import AlumniProjects from './components/alumni/AlumniProjects';
+import AlumniCredits from './components/alumni/AlumniCredits';
+import AlumniEvents from './components/alumni/AlumniEvents';
+import AlumniChat from './components/alumni/AlumniChat';
+import AlumniFreelancing from './components/alumni/AlumniFreelancing';
 import StudentDashboard from './components/student/StudentDashboard';
+import StudentConnect from './components/student/StudentConnect';
+import StudentMentorBot from './components/student/StudentMentorBot';
+import StudentProjects from './components/student/StudentProjects';
+import StudentEvents from './components/student/StudentEvents';
 
 // Import protected route components
 import { 
@@ -121,7 +135,7 @@ function App() {
               path={ROUTES.ADMIN_ANALYTICS} 
               element={
                 <AdminRoute>
-                  <div>Analytics Page - Coming Soon</div>
+                  <AdminAnalytics />
                 </AdminRoute>
               } 
             />
@@ -129,7 +143,7 @@ function App() {
               path={ROUTES.ADMIN_SCHOLARSHIPS} 
               element={
                 <AdminRoute>
-                  <div>Scholarships Page - Coming Soon</div>
+                  <AdminScholarships />
                 </AdminRoute>
               } 
             />
@@ -137,7 +151,7 @@ function App() {
               path={ROUTES.ADMIN_FREELANCING} 
               element={
                 <AdminRoute>
-                  <div>Freelancing Page - Coming Soon</div>
+                  <AdminFreelancing />
                 </AdminRoute>
               } 
             />
@@ -155,7 +169,7 @@ function App() {
               path={ROUTES.ALUMNI_PROFILE} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Profile - Coming Soon</div>
+                  <AlumniProfile />
                 </AlumniRoute>
               } 
             />
@@ -163,7 +177,7 @@ function App() {
               path={ROUTES.ALUMNI_PODS} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Pods - Coming Soon</div>
+                  <AlumniPods />
                 </AlumniRoute>
               } 
             />
@@ -171,7 +185,7 @@ function App() {
               path={ROUTES.ALUMNI_PROJECTS} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Projects - Coming Soon</div>
+                  <AlumniProjects />
                 </AlumniRoute>
               } 
             />
@@ -179,7 +193,7 @@ function App() {
               path={ROUTES.ALUMNI_CREDITS} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Credits - Coming Soon</div>
+                  <AlumniCredits />
                 </AlumniRoute>
               } 
             />
@@ -187,7 +201,7 @@ function App() {
               path={ROUTES.ALUMNI_EVENTS} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Events - Coming Soon</div>
+                  <AlumniEvents />
                 </AlumniRoute>
               } 
             />
@@ -195,7 +209,7 @@ function App() {
               path={ROUTES.ALUMNI_CHAT} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Chat - Coming Soon</div>
+                  <AlumniChat />
                 </AlumniRoute>
               } 
             />
@@ -203,7 +217,7 @@ function App() {
               path={ROUTES.ALUMNI_FREELANCING} 
               element={
                 <AlumniRoute>
-                  <div>Alumni Freelancing - Coming Soon</div>
+                  <AlumniFreelancing />
                 </AlumniRoute>
               } 
             />
@@ -229,7 +243,7 @@ function App() {
               path={ROUTES.STUDENT_CONNECT} 
               element={
                 <StudentRoute>
-                  <div>Student Connect - Coming Soon</div>
+                  <StudentConnect />
                 </StudentRoute>
               } 
             />
@@ -237,7 +251,7 @@ function App() {
               path={ROUTES.STUDENT_MENTOR_BOT} 
               element={
                 <StudentRoute>
-                  <div>Student MentorBot - Coming Soon</div>
+                  <StudentMentorBot />
                 </StudentRoute>
               } 
             />
@@ -245,7 +259,7 @@ function App() {
               path={ROUTES.STUDENT_PROJECTS} 
               element={
                 <StudentRoute>
-                  <div>Student Projects - Coming Soon</div>
+                  <StudentProjects />
                 </StudentRoute>
               } 
             />
@@ -253,7 +267,7 @@ function App() {
               path={ROUTES.STUDENT_EVENTS} 
               element={
                 <StudentRoute>
-                  <div>Student Events - Coming Soon</div>
+                  <StudentEvents />
                 </StudentRoute>
               } 
             />

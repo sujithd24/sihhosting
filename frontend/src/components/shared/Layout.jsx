@@ -103,6 +103,15 @@ const Layout = ({ children, title = "Dashboard" }) => {
                 {getUserInitials()}
               </Avatar>
             </IconButton>
+            {/* Logout Button */}
+            <IconButton
+              color="inherit"
+              onClick={handleLogout}
+              sx={{ ml: 1 }}
+              title="Logout"
+            >
+              <Logout />
+            </IconButton>
           </Box>
 
           {/* Profile Menu */}
