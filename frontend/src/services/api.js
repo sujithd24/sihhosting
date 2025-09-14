@@ -63,6 +63,9 @@ export const usersAPI = {
   // Get user by ID
   getUserById: (id) => api.get(`/users/${id}`),
   
+  // Create new user
+  createUser: (userData) => api.post('/users', userData),
+  
   // Update user
   updateUser: (id, userData) => api.put(`/users/${id}`, userData),
   
@@ -196,6 +199,21 @@ export const analyticsAPI = {
   
   // Get overall platform statistics
   getPlatformStats: () => api.get('/analytics/platform-stats'),
+  
+  // Get placement trend data
+  getPlacementTrend: () => api.get('/analytics/placement-trend'),
+  
+  // Get monthly activity data
+  getMonthlyActivity: () => api.get('/analytics/monthly-activity'),
+  
+  // Get company distribution data
+  getCompanyDistribution: () => api.get('/analytics/company-distribution'),
+  
+  // Get stored placement trend data
+  getPlacementTrendStored: () => api.get('/analytics/placement-trend-stored'),
+  
+  // Get stored monthly activity data
+  getMonthlyActivityStored: () => api.get('/analytics/monthly-activity-stored'),
 };
 
 // Scholarships API

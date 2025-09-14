@@ -55,6 +55,11 @@ const AdminAnalytics = () => {
   });
   const [timeRange, setTimeRange] = useState('6months');
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  
+  // Chart data states
+  const [placementTrendData, setPlacementTrendData] = useState([]);
+  const [monthlyActivityData, setMonthlyActivityData] = useState([]);
+  const [companyDistributionData, setCompanyDistributionData] = useState([]);
 
   // Load analytics data
   useEffect(() => {
@@ -64,13 +69,81 @@ const AdminAnalytics = () => {
   const loadAnalyticsData = async () => {
     try {
       setLoading(true);
-      const response = await analyticsAPI.getPlatformStats();
-      setStats(response.data);
+      
+      // Load basic stats
+      const statsResponse = await analyticsAPI.getPlatformStats();
+      setStats(statsResponse.data);
+      
+      // Load chart data
+      await Promise.all([
+        loadPlacementTrendData(),
+        loadMonthlyActivityData(),
+        loadCompanyDistributionData()
+      ]);
+      
     } catch (error) {
       console.error('Error loading analytics:', error);
       showNotification('Failed to load analytics data', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Load placement trend data
+  const loadPlacementTrendData = async () => {
+    try {
+      // First try to get stored data
+      const storedResponse = await analyticsAPI.getPlacementTrendStored();
+      console.log('Stored placement trend response:', storedResponse.data);
+      const storedData = storedResponse.data.trendData || [];
+      
+      if (storedData.length > 0) {
+        setPlacementTrendData(storedData);
+      } else {
+        // If no stored data, generate and store new data
+        const response = await analyticsAPI.getPlacementTrend();
+        console.log('Generated placement trend response:', response.data);
+        setPlacementTrendData(response.data.trendData || []);
+      }
+    } catch (error) {
+      console.error('Error loading placement trend:', error);
+      // Set empty array as fallback
+      setPlacementTrendData([]);
+    }
+  };
+
+  // Load monthly activity data
+  const loadMonthlyActivityData = async () => {
+    try {
+      // First try to get stored data
+      const storedResponse = await analyticsAPI.getMonthlyActivityStored();
+      console.log('Stored monthly activity response:', storedResponse.data);
+      const storedData = storedResponse.data.activityData || [];
+      
+      if (storedData.length > 0) {
+        setMonthlyActivityData(storedData);
+      } else {
+        // If no stored data, generate and store new data
+        const response = await analyticsAPI.getMonthlyActivity();
+        console.log('Generated monthly activity response:', response.data);
+        setMonthlyActivityData(response.data.activityData || []);
+      }
+    } catch (error) {
+      console.error('Error loading monthly activity:', error);
+      // Set empty array as fallback
+      setMonthlyActivityData([]);
+    }
+  };
+
+  // Load company distribution data
+  const loadCompanyDistributionData = async () => {
+    try {
+      const response = await analyticsAPI.getCompanyDistribution();
+      setCompanyDistributionData(response.data.companyData || []);
+    } catch (error) {
+      console.error('Error loading company distribution:', error);
+      // Set empty array as fallback
+      setCompanyDistributionData([]);
     }
   };
 
@@ -82,35 +155,10 @@ const AdminAnalytics = () => {
     setNotification(prev => ({ ...prev, open: false }));
   };
 
-  // Mock data for charts
+  // Dynamic data for charts
   const userDistributionData = [
     { name: 'Alumni', value: stats.totalAlumni, color: '#1976d2' },
     { name: 'Students', value: stats.totalStudents, color: '#dc004e' },
-  ];
-
-  const placementTrendData = [
-    { year: '2020', rate: 85, students: 120 },
-    { year: '2021', rate: 88, students: 135 },
-    { year: '2022', rate: 92, students: 150 },
-    { year: '2023', rate: 89, students: 140 },
-    { year: '2024', rate: 95, students: 160 },
-  ];
-
-  const monthlyActivityData = [
-    { month: 'Jan', events: 3, projects: 5, connections: 25 },
-    { month: 'Feb', events: 4, projects: 7, connections: 32 },
-    { month: 'Mar', events: 2, projects: 4, connections: 28 },
-    { month: 'Apr', events: 5, projects: 8, connections: 35 },
-    { month: 'May', events: 3, projects: 6, connections: 30 },
-    { month: 'Jun', events: 4, projects: 9, connections: 38 },
-  ];
-
-  const companyDistributionData = [
-    { name: 'Tech Corp', count: 45, percentage: 25 },
-    { name: 'Finance Inc', count: 32, percentage: 18 },
-    { name: 'Healthcare Ltd', count: 28, percentage: 16 },
-    { name: 'Education Co', count: 25, percentage: 14 },
-    { name: 'Others', count: 48, percentage: 27 },
   ];
 
   return (
@@ -119,7 +167,7 @@ const AdminAnalytics = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

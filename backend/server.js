@@ -4,75 +4,25 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+
 const app = express();
-// Load from .env
 const PORT = process.env.PORT || 5002;
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+const JWT_SECRET = process.env.JWT_SECRET || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY2NTQ0YzcyN2E1NzZhOTI2ZTVjYjU0NCIsInJvbGUiOiJtYW5hZ2VyIiwiaWF0IjoxNzE2ODMwMjcxLCJleHAiOjE3MTY4MzM4NzF9.bmRE5vnASnjXjd_0jYzYpbO968mMe12ljdAWJr9B5qk';
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// MongoDB connection
 const MONGODB_URI = process.env.MONGODB_URI;
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+// Remove in-memory storage - force MongoDB usage
 
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-
-
-// In-memory storage for development when MongoDB is not available
-let inMemoryUsers = [];
-let usingInMemoryStorage = false;
-
-// Initialize in-memory users
-async function initializeInMemoryUsers() {
-  const adminPassword = await bcrypt.hash('admin123', 10);
-  const alumniPassword = await bcrypt.hash('alumni123', 10);
-  const studentPassword = await bcrypt.hash('student123', 10);
-  
-  inMemoryUsers = [
-    {
-      _id: '1',
-      firstName: 'Admin',
-      lastName: 'User',
-      email: 'admin@test.com',
-      password: adminPassword,
-      role: 'admin',
-      status: 'active',
-      createdAt: new Date()
-    },
-    {
-      _id: '2',
-      firstName: 'John',
-      lastName: 'Doe',
-      email: 'alumni@test.com',
-      password: alumniPassword,
-      role: 'alumni',
-      status: 'active',
-      company: 'Tech Corp',
-      position: 'Senior Developer',
-      batch: '2020',
-      createdAt: new Date()
-    },
-    {
-      _id: '3',
-      firstName: 'Jane',
-      lastName: 'Smith',
-      email: 'student@test.com',
-      password: studentPassword,
-      role: 'student',
-      status: 'active',
-      batch: '2024',
-      createdAt: new Date()
-    }
-  ];
-}
-
-// Try to connect to MongoDB, but don't fail if it doesn't work
+// Connect to MongoDB - required for operation
 mongoose.connect(MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
-  serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of 30s
+  serverSelectionTimeoutMS: 10000, // Increased timeout
 })
 .then(async () => {
   console.log('MongoDB connected successfully');
@@ -105,7 +55,10 @@ mongoose.connect(MONGODB_URI, {
         status: 'active',
         company: 'Tech Corp',
         position: 'Senior Developer',
-        batch: '2020'
+        batch: '2020',
+        skills: ['JavaScript', 'React', 'Node.js', 'MongoDB'],
+        linkedin: 'https://linkedin.com/in/johndoe',
+        github: 'https://github.com/johndoe'
       });
       console.log('Test alumni user created: alumni@test.com / alumni123');
     }
@@ -120,19 +73,75 @@ mongoose.connect(MONGODB_URI, {
         password: hashedPassword,
         role: 'student',
         status: 'active',
-        batch: '2024'
+        batch: '2024',
+        major: 'Computer Science',
+        gpa: '3.8',
+        skills: ['Python', 'Java', 'React'],
+        interests: ['Web Development', 'Machine Learning', 'Data Science']
       });
       console.log('Test student user created: student@test.com / student123');
     }
+
+    // Create additional sample users
+    const sampleUsers = [
+      {
+        firstName: 'Sarah',
+        lastName: 'Wilson',
+        email: 'sarah@alumni.com',
+        password: await bcrypt.hash('password123', 10),
+        role: 'alumni',
+        status: 'active',
+        company: 'Google',
+        position: 'Software Engineer',
+        batch: '2019',
+        skills: ['Python', 'Machine Learning', 'TensorFlow', 'AWS'],
+        linkedin: 'https://linkedin.com/in/sarahwilson',
+        github: 'https://github.com/sarahwilson'
+      },
+      {
+        firstName: 'Mike',
+        lastName: 'Johnson',
+        email: 'mike@alumni.com',
+        password: await bcrypt.hash('password123', 10),
+        role: 'alumni',
+        status: 'active',
+        company: 'Microsoft',
+        position: 'Senior Developer',
+        batch: '2018',
+        skills: ['C#', '.NET', 'Azure', 'SQL Server'],
+        linkedin: 'https://linkedin.com/in/mikejohnson',
+        github: 'https://github.com/mikejohnson'
+      },
+      {
+        firstName: 'Emily',
+        lastName: 'Davis',
+        email: 'emily@student.com',
+        password: await bcrypt.hash('password123', 10),
+        role: 'student',
+        status: 'active',
+        batch: '2025',
+        major: 'Data Science',
+        gpa: '3.9',
+        skills: ['Python', 'R', 'SQL', 'Tableau'],
+        interests: ['Data Analysis', 'Statistics', 'Visualization']
+      }
+    ];
+
+    for (const userData of sampleUsers) {
+      const existingUser = await User.findOne({ email: userData.email });
+      if (!existingUser) {
+        await User.create(userData);
+        console.log(`Sample user created: ${userData.email}`);
+      }
+    }
+
   } catch (error) {
-    console.log('Test users already exist or error creating them:', error.message);
+    console.log('Error creating test users:', error.message);
   }
 })
-.catch(async (err) => {
-  console.log('MongoDB connection failed, using in-memory storage for development');
-  usingInMemoryStorage = true;
-  await initializeInMemoryUsers();
-  console.log('In-memory users initialized successfully');
+.catch((err) => {
+  console.error('MongoDB connection failed:', err);
+  process.exit(1); // Exit if MongoDB connection fails
 });
 
 // User Schema
@@ -144,11 +153,16 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ['admin', 'alumni', 'student'], required: true },
   phone: String,
   batch: String,
+  major: String,
+  gpa: String,
   company: String,
   position: String,
   skills: [String],
+  interests: [String],
   linkedin: String,
   github: String,
+  bio: String,
+  location: String,
   status: { type: String, enum: ['active', 'inactive', 'blocked'], default: 'active' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
@@ -172,10 +186,110 @@ const eventSchema = new mongoose.Schema({
 
 const Event = mongoose.model('Event', eventSchema);
 
+// Project Schema
+const projectSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: { type: String, required: true },
+  requirements: String,
+  skills: [String],
+  duration: String,
+  budget: { type: Number, required: true },
+  deadline: { type: Date, required: true },
+  maxParticipants: { type: Number, default: 1 },
+  category: { type: String, required: true },
+  status: { type: String, enum: ['active', 'completed', 'cancelled'], default: 'active' },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  applications: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ProjectApplication' }],
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const Project = mongoose.model('Project', projectSchema);
+
+// Project Application Schema
+const projectApplicationSchema = new mongoose.Schema({
+  project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  coverLetter: String,
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  appliedAt: { type: Date, default: Date.now }
+});
+
+const ProjectApplication = mongoose.model('ProjectApplication', projectApplicationSchema);
+
+// Scholarship Schema
+const scholarshipSchema = new mongoose.Schema({
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  amount: { type: Number, required: true },
+  reason: { type: String, required: true },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  appliedAt: { type: Date, default: Date.now },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date
+});
+
+const Scholarship = mongoose.model('Scholarship', scholarshipSchema);
+
+// Alumni Contribution Schema
+const alumniContributionSchema = new mongoose.Schema({
+  alumni: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  amount: { type: Number, required: true },
+  purpose: String,
+  status: { type: String, enum: ['pending', 'completed'], default: 'pending' },
+  contributedAt: { type: Date, default: Date.now }
+});
+
+const AlumniContribution = mongoose.model('AlumniContribution', alumniContributionSchema);
+
+// Freelancer Profile Schema
+const freelancerProfileSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  skills: [String],
+  hourlyRate: Number,
+  experience: String,
+  completedProjects: { type: Number, default: 0 },
+  rating: { type: Number, default: 0 },
+  status: { type: String, enum: ['pending', 'active', 'inactive'], default: 'pending' },
+  createdAt: { type: Date, default: Date.now }
+});
+
+const FreelancerProfile = mongoose.model('FreelancerProfile', freelancerProfileSchema);
+
+// Freelance Project Schema
+const freelanceProjectSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: String,
+  client: String,
+  freelancer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  budget: { type: Number, required: true },
+  status: { type: String, enum: ['pending', 'in_progress', 'completed', 'cancelled'], default: 'pending' },
+  startDate: Date,
+  deadline: Date,
+  category: String,
+  createdAt: { type: Date, default: Date.now }
+});
+
+const FreelanceProject = mongoose.model('FreelanceProject', freelanceProjectSchema);
+
+// Analytics Data Schema
+const analyticsDataSchema = new mongoose.Schema({
+  type: { type: String, required: true, enum: ['placement_trend', 'monthly_activity', 'company_distribution'] },
+  year: { type: String }, // For placement trend
+  month: { type: String }, // For monthly activity
+  data: { type: mongoose.Schema.Types.Mixed, required: true }, // Flexible data storage
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const AnalyticsData = mongoose.model('AnalyticsData', analyticsDataSchema);
+
 // Middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
+
+  console.log('Auth header:', authHeader);
+  console.log('Token:', token);
 
   if (!token) {
     return res.status(401).json({ message: 'Access token required' });
@@ -183,9 +297,16 @@ const authenticateToken = (req, res, next) => {
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
+      console.log('JWT verification error:', err);
       return res.status(403).json({ message: 'Invalid or expired token' });
     }
-    req.user = user;
+    console.log('JWT verified successfully, user:', user);
+    // Map userId to id for consistency
+    req.user = {
+      id: user.userId,
+      email: user.email,
+      role: user.role
+    };
     next();
   });
 };
@@ -195,19 +316,8 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password, role } = req.body;
 
-    let user;
-    
-    // Use appropriate storage based on connection status
-    if (usingInMemoryStorage) {
-      user = inMemoryUsers.find(u => u.email === email && u.role === role);
-    } else {
-      try {
-        user = await User.findOne({ email, role });
-      } catch (error) {
-        // Fallback to in-memory storage if MongoDB fails
-        user = inMemoryUsers.find(u => u.email === email && u.role === role);
-      }
-    }
+    // Find user in MongoDB
+    const user = await User.findOne({ email, role });
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -220,11 +330,17 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     // Generate JWT token
+    const tokenPayload = { userId: user._id, email: user.email, role: user.role };
+    console.log('JWT payload:', tokenPayload);
+    console.log('JWT secret:', JWT_SECRET);
+    
     const token = jwt.sign(
-      { userId: user._id, email: user.email, role: user.role },
+      tokenPayload,
       JWT_SECRET,
       { expiresIn: '24h' }
     );
+
+    console.log('Generated token:', token);
 
     // Return user data (without password) and token
     const userData = {
@@ -242,6 +358,8 @@ app.post('/api/auth/login', async (req, res) => {
       github: user.github,
     };
 
+    console.log('Login successful, returning user data:', userData);
+
     res.json({
       success: true,
       token,
@@ -258,17 +376,7 @@ app.post('/api/auth/signup', async (req, res) => {
     const { firstName, lastName, email, password, role, phone, batch, company, position, skills, linkedin, github } = req.body;
 
     // Check if user already exists
-    let existingUser;
-    if (usingInMemoryStorage) {
-      existingUser = inMemoryUsers.find(u => u.email === email);
-    } else {
-      try {
-        existingUser = await User.findOne({ email });
-      } catch (error) {
-        // Fallback to in-memory storage
-        existingUser = inMemoryUsers.find(u => u.email === email);
-      }
-    }
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
       return res.status(400).json({ message: 'User already exists with this email' });
@@ -277,32 +385,8 @@ app.post('/api/auth/signup', async (req, res) => {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    let user;
-    if (usingInMemoryStorage) {
-      // Create in in-memory storage
-      user = {
-        _id: Date.now().toString(),
-        firstName,
-        lastName,
-        email,
-        password: hashedPassword,
-        role,
-        phone,
-        batch,
-        company,
-        position,
-        skills: skills || [],
-        linkedin,
-        github,
-        status: 'active',
-        createdAt: new Date()
-      };
-      
-      inMemoryUsers.push(user);
-    } else {
-      try {
         // Create new user in MongoDB
-        user = new User({
+    const user = await User.create({
           firstName,
           lastName,
           email,
@@ -317,31 +401,6 @@ app.post('/api/auth/signup', async (req, res) => {
           github,
           status: 'active'
         });
-
-        await user.save();
-      } catch (error) {
-        // Fallback to in-memory storage
-        user = {
-          _id: Date.now().toString(),
-          firstName,
-          lastName,
-          email,
-          password: hashedPassword,
-          role,
-          phone,
-          batch,
-          company,
-          position,
-          skills: skills || [],
-          linkedin,
-          github,
-          status: 'active',
-          createdAt: new Date()
-        };
-        
-        inMemoryUsers.push(user);
-      }
-    }
 
     // Generate JWT token
     const token = jwt.sign(
@@ -416,10 +475,102 @@ app.get('/api/users', authenticateToken, async (req, res) => {
   }
 });
 
+// Create new user (Admin only)
+app.post('/api/users', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      role,
+      status = 'active',
+      company,
+      position,
+      batch,
+      phone,
+      major,
+      gpa,
+      interests,
+      bio,
+      location
+    } = req.body;
+
+    // Validate required fields
+    if (!firstName || !lastName || !email || !password || !role) {
+      return res.status(400).json({ message: 'Missing required fields: firstName, lastName, email, password, and role are required' });
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ message: 'Please enter a valid email address' });
+    }
+
+    // Validate password strength
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'User with this email already exists. Please use a different email address.' });
+    }
+
+    // Hash password
+    const bcrypt = require('bcryptjs');
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create new user
+    const newUser = new User({
+      firstName,
+      lastName,
+      email,
+      password: hashedPassword,
+      role,
+      status,
+      company,
+      position,
+      batch,
+      phone,
+      major,
+      gpa,
+      interests,
+      bio,
+      location
+    });
+
+    await newUser.save();
+
+    // Return user without password
+    const userResponse = { ...newUser.toObject() };
+    delete userResponse.password;
+
+    res.status(201).json({
+      message: 'User created successfully',
+      user: userResponse
+    });
+  } catch (error) {
+    console.error('Create user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 app.put('/api/users/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
+
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
 
     const user = await User.findByIdAndUpdate(id, updateData, { new: true }).select('-password');
     
@@ -441,6 +592,11 @@ app.delete('/api/users/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
 
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
+
     const user = await User.findByIdAndDelete(id);
     
     if (!user) {
@@ -460,6 +616,11 @@ app.delete('/api/users/:id', authenticateToken, async (req, res) => {
 app.patch('/api/users/:id/toggle-status', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
 
     const user = await User.findById(id);
     if (!user) {
@@ -498,98 +659,12 @@ app.get('/api/events', authenticateToken, async (req, res) => {
     
     if (status) query.status = status;
 
-    let events, total;
-    
-    if (usingInMemoryStorage) {
-      // Use mock events data for in-memory storage
-      const mockEvents = [
-        {
-          _id: '1',
-          title: 'Tech Meetup 2024',
-          description: 'Annual technology meetup for alumni and students',
-          date: new Date('2024-03-15'),
-          location: 'Virtual',
-          status: 'upcoming',
-          maxParticipants: 100,
-          currentParticipants: 45,
-          targetBatch: '2024',
-          createdAt: new Date('2024-01-15')
-        },
-        {
-          _id: '2',
-          title: 'Career Guidance Session',
-          description: 'Get career advice from industry experts',
-          date: new Date('2024-03-20'),
-          location: 'Campus Auditorium',
-          status: 'upcoming',
-          maxParticipants: 50,
-          currentParticipants: 23,
-          targetBatch: '2024',
-          createdAt: new Date('2024-01-20')
-        }
-      ];
-      
-      let filteredEvents = mockEvents;
-      
-      if (search) {
-        filteredEvents = filteredEvents.filter(event => 
-          event.title.toLowerCase().includes(search.toLowerCase()) ||
-          event.description.toLowerCase().includes(search.toLowerCase())
-        );
-      }
-      
-      if (status) {
-        filteredEvents = filteredEvents.filter(event => event.status === status);
-      }
-      
-      total = filteredEvents.length;
-      const startIndex = (page - 1) * limit;
-      const endIndex = startIndex + parseInt(limit);
-      events = filteredEvents.slice(startIndex, endIndex);
-    } else {
-      try {
-        events = await Event.find(query)
-          .limit(limit * 1)
-          .skip((page - 1) * limit)
-          .sort({ date: 1 });
-
-        total = await Event.countDocuments(query);
-      } catch (error) {
-        // Fallback to mock data
-        const mockEvents = [
-          {
-            _id: '1',
-            title: 'Tech Meetup 2024',
-            description: 'Annual technology meetup for alumni and students',
-            date: new Date('2024-03-15'),
-            location: 'Virtual',
-            status: 'upcoming',
-            maxParticipants: 100,
-            currentParticipants: 45,
-            targetBatch: '2024',
-            createdAt: new Date('2024-01-15')
-          }
-        ];
-        
-        let filteredEvents = mockEvents;
-        
-        if (search) {
-          filteredEvents = filteredEvents.filter(event => 
-            event.title.toLowerCase().includes(search.toLowerCase()) ||
-            event.description.toLowerCase().includes(search.toLowerCase())
-          );
-        }
-        
-        if (status) {
-          filteredEvents = filteredEvents.filter(event => event.status === status);
-        }
-        
-        total = filteredEvents.length;
-        const startIndex = (page - 1) * limit;
-        const endIndex = startIndex + parseInt(limit);
-        events = filteredEvents.slice(startIndex, endIndex);
-      }
-    }
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const events = await Event.find(query)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+    const total = await Event.countDocuments(query);
 
     res.json({
       success: true,
@@ -608,45 +683,11 @@ app.post('/api/events', authenticateToken, async (req, res) => {
   try {
     const eventData = req.body;
     
-    if (usingInMemoryStorage) {
-      // Create event in in-memory storage
-      const newEvent = {
-        _id: Date.now().toString(),
-        ...eventData,
-        createdAt: new Date(),
-        currentParticipants: 0
-      };
-      
-      // In a real app, you'd store this in memory
-      // For now, just return success
-      res.status(201).json({
-        success: true,
-        event: newEvent
-      });
-    } else {
-      try {
-        const event = new Event(eventData);
-        await event.save();
-
+    const event = await Event.create(eventData);
         res.status(201).json({
           success: true,
           event
         });
-      } catch (error) {
-        // Fallback to in-memory response
-        const newEvent = {
-          _id: Date.now().toString(),
-          ...eventData,
-          createdAt: new Date(),
-          currentParticipants: 0
-        };
-        
-        res.status(201).json({
-          success: true,
-          event: newEvent
-        });
-      }
-    }
   } catch (error) {
     console.error('Create event error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -713,61 +754,659 @@ app.post('/api/events/:id/remind', authenticateToken, async (req, res) => {
 
 // Analytics API
 app.get('/api/analytics/platform-stats', authenticateToken, async (req, res) => {
-  try {
-    let stats;
-    
-    if (usingInMemoryStorage) {
-      // Use in-memory data
-      const totalUsers = inMemoryUsers.length;
-      const totalAlumni = inMemoryUsers.filter(u => u.role === 'alumni').length;
-      const totalStudents = inMemoryUsers.filter(u => u.role === 'student').length;
-      
-      stats = {
-        totalUsers,
-        totalAlumni,
-        totalStudents,
-        totalEvents: 0, // Mock data
-        activeProjects: 15,
-        placementRate: 92
-      };
-    } else {
       try {
         const totalUsers = await User.countDocuments();
         const totalAlumni = await User.countDocuments({ role: 'alumni' });
         const totalStudents = await User.countDocuments({ role: 'student' });
         const totalEvents = await Event.countDocuments();
+    const activeProjects = await Project.countDocuments({ status: 'active' });
+    const totalProjects = await Project.countDocuments();
+    const placementRate = totalAlumni > 0 ? Math.round((totalAlumni / (totalAlumni + totalStudents)) * 100) : 0;
         
-        stats = {
+    const stats = {
           totalUsers,
           totalAlumni,
           totalStudents,
           totalEvents,
-          activeProjects: 15,
-          placementRate: 92
+      activeProjects,
+      totalProjects,
+      placementRate
         };
-      } catch (error) {
-        // Fallback to in-memory data
-        const totalUsers = inMemoryUsers.length;
-        const totalAlumni = inMemoryUsers.filter(u => u.role === 'alumni').length;
-        const totalStudents = inMemoryUsers.filter(u => u.role === 'student').length;
-        
-        stats = {
-          totalUsers,
-          totalAlumni,
-          totalStudents,
-          totalEvents: 0,
-          activeProjects: 15,
-          placementRate: 92
-        };
-      }
-    }
 
     res.json({
       success: true,
       ...stats
     });
-  } catch (error) {
+      } catch (error) {
     console.error('Get platform stats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Placement trend analytics
+app.get('/api/analytics/placement-trend', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    // Get placement data by year from user batch data
+    const alumniByBatch = await User.aggregate([
+      { $match: { role: 'alumni', batch: { $exists: true, $ne: null } } },
+      { $group: { _id: '$batch', count: { $sum: 1 } } },
+      { $sort: { _id: 1 } }
+    ]);
+
+    // Get students by batch
+    const studentsByBatch = await User.aggregate([
+      { $match: { role: 'student', batch: { $exists: true, $ne: null } } },
+      { $group: { _id: '$batch', count: { $sum: 1 } } },
+      { $sort: { _id: 1 } }
+    ]);
+
+    // Create trend data
+    const trendData = [];
+    const currentYear = new Date().getFullYear();
+    
+    for (let year = currentYear - 4; year <= currentYear; year++) {
+      const alumniCount = alumniByBatch.find(item => item._id === year.toString())?.count || 0;
+      const studentCount = studentsByBatch.find(item => item._id === year.toString())?.count || 0;
+      const totalCount = alumniCount + studentCount;
+      const rate = totalCount > 0 ? Math.round((alumniCount / totalCount) * 100) : 0;
+      
+      const yearData = {
+        year: year.toString(),
+        rate: rate,
+        students: totalCount
+      };
+      
+      trendData.push(yearData);
+      
+      // Store each year's data in database
+      await AnalyticsData.findOneAndUpdate(
+        { type: 'placement_trend', year: year.toString() },
+        { 
+          type: 'placement_trend', 
+          year: year.toString(), 
+          data: yearData,
+          updatedAt: new Date()
+        },
+        { upsert: true, new: true }
+      );
+    }
+
+    res.json({
+      success: true,
+      trendData
+    });
+  } catch (error) {
+    console.error('Get placement trend error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Monthly activity analytics
+app.get('/api/analytics/monthly-activity', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const currentDate = new Date();
+    const sixMonthsAgo = new Date(currentDate.getFullYear(), currentDate.getMonth() - 5, 1);
+    
+    // Get events by month
+    const eventsByMonth = await Event.aggregate([
+      { $match: { date: { $gte: sixMonthsAgo } } },
+      { $group: { 
+        _id: { 
+          year: { $year: '$date' }, 
+          month: { $month: '$date' } 
+        }, 
+        count: { $sum: 1 } 
+      }},
+      { $sort: { '_id.year': 1, '_id.month': 1 } }
+    ]);
+
+    // Get projects by month
+    const projectsByMonth = await Project.aggregate([
+      { $match: { createdAt: { $gte: sixMonthsAgo } } },
+      { $group: { 
+        _id: { 
+          year: { $year: '$createdAt' }, 
+          month: { $month: '$createdAt' } 
+        }, 
+        count: { $sum: 1 } 
+      }},
+      { $sort: { '_id.year': 1, '_id.month': 1 } }
+    ]);
+
+    // Create activity data for last 6 months
+    const activityData = [];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+      const monthKey = `${date.getFullYear()}-${date.getMonth() + 1}`;
+      const monthName = monthNames[date.getMonth()];
+      
+      const events = eventsByMonth.find(item => 
+        `${item._id.year}-${item._id.month}` === monthKey
+      )?.count || 0;
+      
+      const projects = projectsByMonth.find(item => 
+        `${item._id.year}-${item._id.month}` === monthKey
+      )?.count || 0;
+      
+      const monthData = {
+        month: monthName,
+        events: events,
+        projects: projects,
+        connections: Math.floor(Math.random() * 20) + 10 // Mock connections data
+      };
+      
+      activityData.push(monthData);
+      
+      // Store each month's data in database
+      await AnalyticsData.findOneAndUpdate(
+        { type: 'monthly_activity', month: monthName, year: date.getFullYear().toString() },
+        { 
+          type: 'monthly_activity', 
+          month: monthName,
+          year: date.getFullYear().toString(),
+          data: monthData,
+          updatedAt: new Date()
+        },
+        { upsert: true, new: true }
+      );
+    }
+
+    res.json({
+      success: true,
+      activityData
+    });
+  } catch (error) {
+    console.error('Get monthly activity error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Company distribution analytics
+app.get('/api/analytics/company-distribution', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    // Get alumni by company
+    const alumniByCompany = await User.aggregate([
+      { $match: { role: 'alumni', company: { $exists: true, $ne: null, $ne: '' } } },
+      { $group: { _id: '$company', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 10 }
+    ]);
+
+    const totalAlumni = await User.countDocuments({ role: 'alumni' });
+    
+    const companyData = alumniByCompany.map(item => ({
+      name: item._id,
+      count: item.count,
+      percentage: totalAlumni > 0 ? Math.round((item.count / totalAlumni) * 100) : 0
+    }));
+
+    res.json({
+      success: true,
+      companyData
+    });
+  } catch (error) {
+    console.error('Get company distribution error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get stored placement trend data
+app.get('/api/analytics/placement-trend-stored', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const storedData = await AnalyticsData.find({ type: 'placement_trend' }).sort({ year: 1 });
+    const trendData = storedData.map(item => item.data);
+
+    res.json({
+      success: true,
+      trendData
+    });
+  } catch (error) {
+    console.error('Get stored placement trend error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get stored monthly activity data
+app.get('/api/analytics/monthly-activity-stored', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const currentYear = new Date().getFullYear();
+    const storedData = await AnalyticsData.find({ 
+      type: 'monthly_activity', 
+      year: currentYear.toString() 
+    }).sort({ month: 1 });
+    
+    const activityData = storedData.map(item => item.data);
+
+    res.json({
+      success: true,
+      activityData
+    });
+  } catch (error) {
+    console.error('Get stored monthly activity error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Projects API
+app.get('/api/projects', authenticateToken, async (req, res) => {
+  try {
+    const { search, status, category, limit = 10, page = 1, studentId } = req.query;
+    
+    let query = {};
+    
+    if (search) {
+      query.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+    
+    if (status) query.status = status;
+    if (category) query.category = category;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const projects = await Project.find(query)
+      .populate('createdBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+    const total = await Project.countDocuments(query);
+
+    res.json({
+      success: true,
+      projects,
+      total,
+      page: parseInt(page),
+      pages: Math.ceil(total / limit)
+    });
+  } catch (error) {
+    console.error('Get projects error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/projects', authenticateToken, async (req, res) => {
+  try {
+    const projectData = {
+      ...req.body,
+      createdBy: req.user.id
+    };
+
+    const project = await Project.create(projectData);
+    await project.populate('createdBy', 'firstName lastName email');
+
+    res.status(201).json({
+      success: true,
+      project
+    });
+  } catch (error) {
+    console.error('Create project error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.put('/api/projects/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+
+    const project = await Project.findByIdAndUpdate(id, updateData, { new: true })
+      .populate('createdBy', 'firstName lastName email');
+    
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+
+    res.json({
+      success: true,
+      project
+    });
+  } catch (error) {
+    console.error('Update project error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.delete('/api/projects/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+
+    const project = await Project.findByIdAndDelete(id);
+    
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Project deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete project error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Project Applications API
+app.post('/api/projects/:id/apply', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { coverLetter } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+
+    const project = await Project.findById(id);
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+
+    // Check if user already applied
+    const existingApplication = await ProjectApplication.findOne({
+      project: id,
+      student: req.user.id
+    });
+
+    if (existingApplication) {
+      return res.status(400).json({ message: 'You have already applied to this project' });
+    }
+
+    const application = await ProjectApplication.create({
+      project: id,
+      student: req.user.id,
+      coverLetter
+    });
+
+    res.status(201).json({
+      success: true,
+      application
+    });
+  } catch (error) {
+    console.error('Apply to project error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/projects/:id/applications', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+
+    const applications = await ProjectApplication.find({ project: id })
+      .populate('student', 'firstName lastName email skills');
+
+    res.json({
+      success: true,
+      applications
+    });
+  } catch (error) {
+    console.error('Get project applications error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.patch('/api/project-applications/:id/status', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid application ID' });
+    }
+
+    const application = await ProjectApplication.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    ).populate('student', 'firstName lastName email');
+
+    if (!application) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    res.json({
+      success: true,
+      application
+    });
+  } catch (error) {
+    console.error('Update application status error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Scholarships API
+app.get('/api/scholarships', authenticateToken, async (req, res) => {
+  try {
+    const { status, limit = 10, page = 1 } = req.query;
+    
+    let query = {};
+    if (status) query.status = status;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const scholarships = await Scholarship.find(query)
+      .populate('student', 'firstName lastName email batch gpa')
+      .populate('reviewedBy', 'firstName lastName')
+      .sort({ appliedAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+    const total = await Scholarship.countDocuments(query);
+
+    res.json({
+      success: true,
+      scholarships,
+      total,
+      page: parseInt(page),
+      pages: Math.ceil(total / limit)
+    });
+  } catch (error) {
+    console.error('Get scholarships error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/scholarships', authenticateToken, async (req, res) => {
+  try {
+    const scholarshipData = {
+      ...req.body,
+      student: req.user.id
+    };
+
+    const scholarship = await Scholarship.create(scholarshipData);
+    await scholarship.populate('student', 'firstName lastName email batch gpa');
+
+    res.status(201).json({
+      success: true,
+      scholarship
+    });
+  } catch (error) {
+    console.error('Create scholarship error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.patch('/api/scholarships/:id/status', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid scholarship ID' });
+    }
+
+    const scholarship = await Scholarship.findByIdAndUpdate(
+      id,
+      { 
+        status,
+        reviewedBy: req.user.id,
+        reviewedAt: new Date()
+      },
+      { new: true }
+    ).populate('student', 'firstName lastName email batch gpa');
+
+    if (!scholarship) {
+      return res.status(404).json({ message: 'Scholarship not found' });
+    }
+
+    res.json({
+      success: true,
+      scholarship
+    });
+  } catch (error) {
+    console.error('Update scholarship status error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Alumni Contributions API
+app.get('/api/alumni-contributions', authenticateToken, async (req, res) => {
+  try {
+    const contributions = await AlumniContribution.find()
+      .populate('alumni', 'firstName lastName email')
+      .sort({ contributedAt: -1 });
+
+    res.json({
+      success: true,
+      contributions
+    });
+  } catch (error) {
+    console.error('Get alumni contributions error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/alumni-contributions', authenticateToken, async (req, res) => {
+  try {
+    const contributionData = {
+      ...req.body,
+      alumni: req.user.id
+    };
+
+    const contribution = await AlumniContribution.create(contributionData);
+    await contribution.populate('alumni', 'firstName lastName email');
+
+    res.status(201).json({
+      success: true,
+      contribution
+    });
+  } catch (error) {
+    console.error('Create contribution error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Freelancer Profiles API
+app.get('/api/freelancers', authenticateToken, async (req, res) => {
+  try {
+    const { status, limit = 10, page = 1 } = req.query;
+    
+    let query = {};
+    if (status) query.status = status;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const freelancers = await FreelancerProfile.find(query)
+      .populate('user', 'firstName lastName email company position')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+    const total = await FreelancerProfile.countDocuments(query);
+
+    res.json({
+      success: true,
+      freelancers,
+      total,
+      page: parseInt(page),
+      pages: Math.ceil(total / limit)
+    });
+  } catch (error) {
+    console.error('Get freelancers error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/freelancers', authenticateToken, async (req, res) => {
+  try {
+    const freelancerData = {
+      ...req.body,
+      user: req.user.id
+    };
+
+    const freelancer = await FreelancerProfile.create(freelancerData);
+    await freelancer.populate('user', 'firstName lastName email company position');
+
+    res.status(201).json({
+      success: true,
+      freelancer
+    });
+  } catch (error) {
+    console.error('Create freelancer profile error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.patch('/api/freelancers/:id/status', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid freelancer ID' });
+    }
+
+    const freelancer = await FreelancerProfile.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    ).populate('user', 'firstName lastName email company position');
+
+    if (!freelancer) {
+      return res.status(404).json({ message: 'Freelancer profile not found' });
+    }
+
+    res.json({
+      success: true,
+      freelancer
+    });
+  } catch (error) {
+    console.error('Update freelancer status error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

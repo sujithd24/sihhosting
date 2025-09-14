@@ -59,6 +59,15 @@ const AdminUsers = () => {
     loadUsers();
   }, []);
 
+  // Auto-apply filters when filter values change
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      loadUsers();
+    }, 300); // Debounce for 300ms
+
+    return () => clearTimeout(timeoutId);
+  }, [searchTerm, roleFilter, statusFilter]);
+
   // Load users from API
   const loadUsers = async () => {
     try {
@@ -134,14 +143,20 @@ const AdminUsers = () => {
     setConfirmDialogOpen(true);
   };
 
+  // Handle add user
+  const handleAddUser = () => {
+    setSelectedUser(null);
+    setEditDialogOpen(true);
+  };
+
   // Confirm action
   const handleConfirmAction = async () => {
     try {
       if (confirmAction === 'delete') {
-        await usersAPI.deleteUser(selectedUser.id);
+        await usersAPI.deleteUser(selectedUser._id || selectedUser.id);
         showNotification('User deleted successfully', 'success');
       } else if (confirmAction === 'block') {
-        await usersAPI.toggleUserStatus(selectedUser.id);
+        await usersAPI.toggleUserStatus(selectedUser._id || selectedUser.id);
         showNotification('User status updated successfully', 'success');
       }
       
@@ -162,16 +177,40 @@ const AdminUsers = () => {
   };
 
   // Handle edit dialog save
-  const handleEditDialogSave = async (updatedUser) => {
+  const handleEditDialogSave = async (userData) => {
     try {
-      await usersAPI.updateUser(selectedUser.id, updatedUser);
-      showNotification('User updated successfully', 'success');
+      if (selectedUser) {
+        // Update existing user
+        const userId = selectedUser._id || selectedUser.id;
+        if (!userId) {
+          showNotification('Invalid user ID', 'error');
+          return;
+        }
+        
+        await usersAPI.updateUser(userId, userData);
+        showNotification('User updated successfully', 'success');
+      } else {
+        // Create new user
+        await usersAPI.createUser(userData);
+        showNotification('User created successfully', 'success');
+      }
+      
       setEditDialogOpen(false);
       setSelectedUser(null);
       loadUsers();
     } catch (error) {
-      console.error('Error updating user:', error);
-      showNotification('Failed to update user', 'error');
+      console.error('Error saving user:', error);
+      
+      // Extract specific error message from API response
+      let errorMessage = selectedUser ? 'Failed to update user' : 'Failed to create user';
+      
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      showNotification(errorMessage, 'error');
     }
   };
 
@@ -292,7 +331,7 @@ const AdminUsers = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -302,6 +341,7 @@ const AdminUsers = () => {
             <Button
               variant="contained"
               startIcon={<AddIcon />}
+              onClick={handleAddUser}
               sx={{ mr: 1 }}
             >
               Add User
@@ -398,6 +438,7 @@ const AdminUsers = () => {
                 disableSelectionOnClick
                 loading={loading}
                 autoHeight
+                getRowId={(row) => row._id}
               />
             </Box>
           </CardContent>
@@ -446,6 +487,7 @@ const EditUserDialog = ({ open, onClose, onSave, user }) => {
     firstName: '',
     lastName: '',
     email: '',
+    password: '',
     role: '',
     status: '',
     company: '',
@@ -461,12 +503,27 @@ const EditUserDialog = ({ open, onClose, onSave, user }) => {
         firstName: user.firstName || '',
         lastName: user.lastName || '',
         email: user.email || '',
+        password: '', // Don't show existing password
         role: user.role || '',
         status: user.status || '',
         company: user.company || '',
         position: user.position || '',
         batch: user.batch || '',
         phone: user.phone || '',
+      });
+    } else {
+      // Reset form for new user
+      setFormData({
+        firstName: '',
+        lastName: '',
+        email: '',
+        password: '',
+        role: '',
+        status: 'active',
+        company: '',
+        position: '',
+        batch: '',
+        phone: '',
       });
     }
   }, [user]);
@@ -480,12 +537,31 @@ const EditUserDialog = ({ open, onClose, onSave, user }) => {
   };
 
   const handleSave = () => {
+    // Basic validation
+    if (!formData.firstName || !formData.lastName || !formData.email || !formData.role) {
+      alert('Please fill in all required fields');
+      return;
+    }
+    
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      alert('Please enter a valid email address');
+      return;
+    }
+    
+    // Password validation for new users
+    if (!user && (!formData.password || formData.password.length < 6)) {
+      alert('Password must be at least 6 characters long');
+      return;
+    }
+    
     onSave(formData);
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Edit User</DialogTitle>
+      <DialogTitle>{user ? 'Edit User' : 'Add New User'}</DialogTitle>
       <DialogContent>
         <Grid container spacing={2} sx={{ mt: 1 }}>
           <Grid item xs={12} sm={6}>
@@ -516,6 +592,19 @@ const EditUserDialog = ({ open, onClose, onSave, user }) => {
               onChange={handleChange}
             />
           </Grid>
+          {!user && (
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="Password"
+                name="password"
+                type="password"
+                value={formData.password || ''}
+                onChange={handleChange}
+                required
+              />
+            </Grid>
+          )}
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth

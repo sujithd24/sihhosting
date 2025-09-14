@@ -69,43 +69,11 @@ const AdminScholarships = () => {
   const loadScholarships = async () => {
     try {
       setLoading(true);
-      // Mock data for now
-      const mockScholarships = [
-        {
-          id: '1',
-          studentName: 'John Doe',
-          studentEmail: 'john@student.com',
-          amount: 5000,
-          reason: 'Merit-based scholarship for academic excellence',
-          status: 'pending',
-          appliedDate: new Date('2024-01-15'),
-          batch: '2024',
-          gpa: 3.8,
-        },
-        {
-          id: '2',
-          studentName: 'Jane Smith',
-          studentEmail: 'jane@student.com',
-          amount: 3000,
-          reason: 'Financial need assistance',
-          status: 'approved',
-          appliedDate: new Date('2024-01-10'),
-          batch: '2024',
-          gpa: 3.6,
-        },
-        {
-          id: '3',
-          studentName: 'Mike Johnson',
-          studentEmail: 'mike@student.com',
-          amount: 4000,
-          reason: 'Research project funding',
-          status: 'rejected',
-          appliedDate: new Date('2024-01-05'),
-          batch: '2023',
-          gpa: 3.4,
-        },
-      ];
-      setScholarships(mockScholarships);
+      const response = await scholarshipsAPI.getScholarships({
+        search: searchTerm,
+        status: statusFilter === 'all' ? '' : statusFilter
+      });
+      setScholarships(response.data.scholarships || []);
     } catch (error) {
       console.error('Error loading scholarships:', error);
       showNotification('Failed to load scholarships', 'error');
@@ -116,37 +84,8 @@ const AdminScholarships = () => {
 
   const loadAlumniContributions = async () => {
     try {
-      // Mock data for alumni contributions
-      const mockContributions = [
-        {
-          id: '1',
-          alumniName: 'Sarah Wilson',
-          alumniEmail: 'sarah@alumni.com',
-          amount: 10000,
-          purpose: 'General scholarship fund',
-          contributedDate: new Date('2024-01-20'),
-          status: 'completed',
-        },
-        {
-          id: '2',
-          alumniName: 'David Brown',
-          alumniEmail: 'david@alumni.com',
-          amount: 5000,
-          purpose: 'Technology scholarship',
-          contributedDate: new Date('2024-01-18'),
-          status: 'completed',
-        },
-        {
-          id: '3',
-          alumniName: 'Lisa Davis',
-          alumniEmail: 'lisa@alumni.com',
-          amount: 7500,
-          purpose: 'Merit-based scholarships',
-          contributedDate: new Date('2024-01-15'),
-          status: 'pending',
-        },
-      ];
-      setAlumniContributions(mockContributions);
+      const response = await scholarshipsAPI.getAlumniContributions();
+      setAlumniContributions(response.data.contributions || []);
     } catch (error) {
       console.error('Error loading contributions:', error);
     }
@@ -229,7 +168,7 @@ const AdminScholarships = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3,  maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>

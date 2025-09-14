@@ -149,7 +149,7 @@ const AlumniDashboard = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Box>

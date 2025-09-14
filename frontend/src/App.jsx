@@ -24,6 +24,7 @@ import AlumniEvents from './components/alumni/AlumniEvents';
 import AlumniChat from './components/alumni/AlumniChat';
 import AlumniFreelancing from './components/alumni/AlumniFreelancing';
 import StudentDashboard from './components/student/StudentDashboard';
+import StudentProfile from './components/student/StudentProfile';
 import StudentConnect from './components/student/StudentConnect';
 import StudentMentorBot from './components/student/StudentMentorBot';
 import StudentProjects from './components/student/StudentProjects';
@@ -235,7 +236,7 @@ function App() {
               path={ROUTES.STUDENT_PROFILE} 
               element={
                 <StudentRoute>
-                  <div>Student Profile - Coming Soon</div>
+                  <StudentProfile />
                 </StudentRoute>
               } 
             />

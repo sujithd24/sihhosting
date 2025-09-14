@@ -33,7 +33,6 @@ import {
   Group as GroupIcon,
   Person as PersonIcon,
   Add as AddIcon,
-  Join as JoinIcon,
   ExitToApp as LeaveIcon,
   Schedule as ScheduleIcon,
   VideoCall as VideoCallIcon,
@@ -287,7 +286,7 @@ const AlumniPods = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, ml: '280px', maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
