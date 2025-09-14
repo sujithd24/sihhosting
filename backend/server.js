@@ -4,8 +4,17 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const http = require('http');
+const socketIo = require('socket.io');
 
 const app = express();
+const server = http.createServer(app);
+const io = socketIo(server, {
+  cors: {
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST"]
+  }
+});
 const PORT = process.env.PORT || 5002;
 const JWT_SECRET = process.env.JWT_SECRET || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY2NTQ0YzcyN2E1NzZhOTI2ZTVjYjU0NCIsInJvbGUiOiJtYW5hZ2VyIiwiaWF0IjoxNzE2ODMwMjcxLCJleHAiOjE3MTY4MzM4NzF9.bmRE5vnASnjXjd_0jYzYpbO968mMe12ljdAWJr9B5qk';
 
@@ -135,8 +144,145 @@ mongoose.connect(MONGODB_URI, {
       }
     }
 
+    // Create sample projects
+    const existingProjects = await Project.countDocuments();
+    if (existingProjects === 0) {
+      const alumniUsers = await User.find({ role: 'alumni' });
+      const sampleProjects = [
+        {
+          title: 'E-commerce Website Development',
+          description: 'Build a modern e-commerce platform using React and Node.js',
+          requirements: 'Experience with React, Node.js, MongoDB, and payment integration',
+          skills: ['React', 'Node.js', 'MongoDB', 'Stripe API'],
+          duration: '3 months',
+          budget: 5000,
+          deadline: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days from now
+          maxParticipants: 2,
+          category: 'Web Development',
+          status: 'active',
+          createdBy: alumniUsers[0]?._id
+        },
+        {
+          title: 'Mobile App for Campus Events',
+          description: 'Develop a mobile application for managing campus events and notifications',
+          requirements: 'React Native, Firebase, and mobile UI/UX design experience',
+          skills: ['React Native', 'Firebase', 'JavaScript', 'Mobile Design'],
+          duration: '2 months',
+          budget: 3000,
+          deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // 60 days from now
+          maxParticipants: 1,
+          category: 'Mobile Development',
+          status: 'active',
+          createdBy: alumniUsers[1]?._id
+        },
+        {
+          title: 'Data Analytics Dashboard',
+          description: 'Create an interactive dashboard for analyzing student performance data',
+          requirements: 'Python, data visualization libraries, and statistical analysis skills',
+          skills: ['Python', 'Pandas', 'Matplotlib', 'Seaborn', 'Statistics'],
+          duration: '1.5 months',
+          budget: 2500,
+          deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000), // 45 days from now
+          maxParticipants: 1,
+          category: 'Data Science',
+          status: 'active',
+          createdBy: alumniUsers[0]?._id
+        }
+      ];
+
+      for (const projectData of sampleProjects) {
+        if (projectData.createdBy) {
+          await Project.create(projectData);
+        }
+      }
+      console.log('Sample projects created');
+    }
+
+    // Create sample events
+    const existingEvents = await Event.countDocuments();
+    if (existingEvents === 0) {
+      const sampleEvents = [
+        {
+          title: 'Tech Career Workshop',
+          description: 'Learn about career opportunities in technology and how to prepare for interviews',
+          date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+          location: 'Main Campus - Room 101',
+          targetBatch: '2024,2025',
+          maxParticipants: 50,
+          participants: 0,
+          status: 'upcoming'
+        },
+        {
+          title: 'Alumni Networking Event',
+          description: 'Connect with successful alumni and build professional relationships',
+          date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days from now
+          location: 'Alumni Center',
+          targetBatch: 'All',
+          maxParticipants: 100,
+          participants: 0,
+          status: 'upcoming'
+        },
+        {
+          title: 'Startup Pitch Competition',
+          description: 'Present your innovative ideas and compete for funding opportunities',
+          date: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000), // 21 days from now
+          location: 'Innovation Hub',
+          targetBatch: '2023,2024,2025',
+          maxParticipants: 20,
+          participants: 0,
+          status: 'upcoming'
+        }
+      ];
+
+      for (const eventData of sampleEvents) {
+        await Event.create(eventData);
+      }
+      console.log('Sample events created');
+    }
+
+    // Create sample pods (skill exchange groups)
+    const existingPods = await Pod.countDocuments();
+    if (existingPods === 0) {
+      const samplePods = [
+        {
+          name: 'Web Development Masters',
+          description: 'Advanced web development techniques and modern frameworks',
+          skills: ['React', 'Node.js', 'TypeScript', 'GraphQL'],
+          maxMembers: 8,
+          members: alumniUsers.slice(0, 3).map(user => user._id),
+          status: 'active',
+          createdBy: alumniUsers[0]?._id
+        },
+        {
+          name: 'Data Science Enthusiasts',
+          description: 'Machine learning, data analysis, and AI applications',
+          skills: ['Python', 'Machine Learning', 'TensorFlow', 'Pandas'],
+          maxMembers: 6,
+          members: alumniUsers.slice(1, 2).map(user => user._id),
+          status: 'active',
+          createdBy: alumniUsers[1]?._id
+        },
+        {
+          name: 'Mobile App Developers',
+          description: 'Cross-platform mobile development and app store optimization',
+          skills: ['React Native', 'Flutter', 'iOS', 'Android'],
+          maxMembers: 5,
+          members: [],
+          status: 'active',
+          createdBy: alumniUsers[0]?._id
+        }
+      ];
+
+      for (const podData of samplePods) {
+        if (podData.createdBy) {
+          await Pod.create(podData);
+        }
+      }
+      console.log('Sample pods created');
+    }
+
   } catch (error) {
-    console.log('Error creating test users:', error.message);
+    console.log('Error creating test data:', error.message);
   }
 })
 .catch((err) => {
@@ -271,6 +417,21 @@ const freelanceProjectSchema = new mongoose.Schema({
 
 const FreelanceProject = mongoose.model('FreelanceProject', freelanceProjectSchema);
 
+// Pod Schema (Skill Exchange Groups)
+const podSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  description: String,
+  skills: [String],
+  maxMembers: { type: Number, default: 10 },
+  members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  status: { type: String, enum: ['active', 'inactive', 'full'], default: 'active' },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const Pod = mongoose.model('Pod', podSchema);
+
 // Analytics Data Schema
 const analyticsDataSchema = new mongoose.Schema({
   type: { type: String, required: true, enum: ['placement_trend', 'monthly_activity', 'company_distribution'] },
@@ -282,6 +443,26 @@ const analyticsDataSchema = new mongoose.Schema({
 });
 
 const AnalyticsData = mongoose.model('AnalyticsData', analyticsDataSchema);
+
+// Chat Schema
+const chatSchema = new mongoose.Schema({
+  participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }],
+  messages: [{
+    sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    content: { type: String, required: true },
+    timestamp: { type: Date, default: Date.now },
+    readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+  }],
+  lastMessage: {
+    content: String,
+    timestamp: Date,
+    sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+  },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const Chat = mongoose.model('Chat', chatSchema);
 
 // Middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
@@ -643,6 +824,61 @@ app.patch('/api/users/:id/toggle-status', authenticateToken, async (req, res) =>
   }
 });
 
+// Update user profile (for current user)
+app.put('/api/auth/profile', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const updateData = req.body;
+
+    // Remove fields that shouldn't be updated directly
+    delete updateData.password;
+    delete updateData.role;
+    delete updateData.status;
+    delete updateData.createdAt;
+
+    // Add updatedAt timestamp
+    updateData.updatedAt = new Date();
+
+    const user = await User.findByIdAndUpdate(
+      userId, 
+      updateData, 
+      { new: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        company: user.company,
+        position: user.position,
+        batch: user.batch,
+        skills: user.skills,
+        linkedin: user.linkedin,
+        github: user.github,
+        phone: user.phone,
+        bio: user.bio,
+        location: user.location,
+        major: user.major,
+        gpa: user.gpa,
+        interests: user.interests,
+        updatedAt: user.updatedAt
+      }
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Events API
 app.get('/api/events', authenticateToken, async (req, res) => {
   try {
@@ -675,6 +911,76 @@ app.get('/api/events', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Get events error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Credits API endpoints
+app.get('/api/credits', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // For now, return basic credits structure
+    // In a real app, you'd have a Credits collection
+    res.json({
+      success: true,
+      credits: 0,
+      totalCredits: 0
+    });
+  } catch (error) {
+    console.error('Get credits error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/credits/badges', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // For now, return empty badges array
+    // In a real app, you'd have a Badges collection
+    res.json({
+      success: true,
+      badges: []
+    });
+  } catch (error) {
+    console.error('Get badges error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/credits/transactions', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // For now, return empty transactions array
+    // In a real app, you'd have a Transactions collection
+    res.json({
+      success: true,
+      transactions: []
+    });
+  } catch (error) {
+    console.error('Get transactions error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get user's registered events
+app.get('/api/events/my-events', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // Find events where the user is registered
+    const events = await Event.find({
+      participants: userId
+    }).sort({ date: 1 });
+
+    res.json({
+      success: true,
+      events
+    });
+  } catch (error) {
+    console.error('Get my events error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -731,6 +1037,70 @@ app.delete('/api/events/:id', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Delete event error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/events/:id/register', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid event ID' });
+    }
+
+    const event = await Event.findById(id);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Check if event is full
+    if (event.participants >= event.maxParticipants) {
+      return res.status(400).json({ message: 'Event is full' });
+    }
+
+    // Check if user is already registered (in a real app, you'd have a separate registrations collection)
+    // For now, we'll just increment the participant count
+    event.participants += 1;
+    await event.save();
+
+    res.json({
+      success: true,
+      message: 'Successfully registered for event',
+      event
+    });
+  } catch (error) {
+    console.error('Register for event error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/events/:id/unregister', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid event ID' });
+    }
+
+    const event = await Event.findById(id);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Decrement participant count
+    if (event.participants > 0) {
+      event.participants -= 1;
+      await event.save();
+    }
+
+    res.json({
+      success: true,
+      message: 'Successfully unregistered from event',
+      event
+    });
+  } catch (error) {
+    console.error('Unregister from event error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -961,7 +1331,7 @@ app.get('/api/analytics/company-distribution', authenticateToken, async (req, re
       success: true,
       companyData
     });
-  } catch (error) {
+      } catch (error) {
     console.error('Get company distribution error:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -1062,8 +1432,8 @@ app.post('/api/projects', authenticateToken, async (req, res) => {
     const project = await Project.create(projectData);
     await project.populate('createdBy', 'firstName lastName email');
 
-    res.status(201).json({
-      success: true,
+      res.status(201).json({
+        success: true,
       project
     });
   } catch (error) {
@@ -1089,10 +1459,10 @@ app.put('/api/projects/:id', authenticateToken, async (req, res) => {
     }
 
     res.json({
-      success: true,
+          success: true,
       project
-    });
-  } catch (error) {
+        });
+      } catch (error) {
     console.error('Update project error:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -1113,7 +1483,7 @@ app.delete('/api/projects/:id', authenticateToken, async (req, res) => {
     }
 
     res.json({
-      success: true,
+          success: true,
       message: 'Project deleted successfully'
     });
   } catch (error) {
@@ -1285,7 +1655,7 @@ app.patch('/api/scholarships/:id/status', authenticateToken, async (req, res) =>
     if (!scholarship) {
       return res.status(404).json({ message: 'Scholarship not found' });
     }
-
+    
     res.json({
       success: true,
       scholarship
@@ -1356,7 +1726,7 @@ app.get('/api/freelancers', authenticateToken, async (req, res) => {
       page: parseInt(page),
       pages: Math.ceil(total / limit)
     });
-  } catch (error) {
+      } catch (error) {
     console.error('Get freelancers error:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -1411,13 +1781,342 @@ app.patch('/api/freelancers/:id/status', authenticateToken, async (req, res) => 
   }
 });
 
+// Pods API
+app.get('/api/pods', authenticateToken, async (req, res) => {
+  try {
+    const { search, status, limit = 10, page = 1 } = req.query;
+    
+    let query = {};
+    
+    if (search) {
+      query.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+    
+    if (status) query.status = status;
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const pods = await Pod.find(query)
+      .populate('createdBy', 'firstName lastName email')
+      .populate('members', 'firstName lastName email role')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+    const total = await Pod.countDocuments(query);
+
+    res.json({
+      success: true,
+      pods,
+      total,
+      page: parseInt(page),
+      pages: Math.ceil(total / limit)
+    });
+  } catch (error) {
+    console.error('Get pods error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/pods', authenticateToken, async (req, res) => {
+  try {
+    const podData = {
+      ...req.body,
+      createdBy: req.user.id,
+      members: [req.user.id] // Creator is automatically a member
+    };
+
+    const pod = await Pod.create(podData);
+    await pod.populate('createdBy', 'firstName lastName email');
+    await pod.populate('members', 'firstName lastName email role');
+
+    res.status(201).json({
+      success: true,
+      pod
+    });
+  } catch (error) {
+    console.error('Create pod error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/pods/:id/join', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid pod ID' });
+    }
+
+    const pod = await Pod.findById(id);
+    if (!pod) {
+      return res.status(404).json({ message: 'Pod not found' });
+    }
+
+    // Check if user is already a member
+    if (pod.members.includes(req.user.id)) {
+      return res.status(400).json({ message: 'You are already a member of this pod' });
+    }
+
+    // Check if pod is full
+    if (pod.members.length >= pod.maxMembers) {
+      return res.status(400).json({ message: 'This pod is full' });
+    }
+
+    // Add user to pod
+    pod.members.push(req.user.id);
+    if (pod.members.length >= pod.maxMembers) {
+      pod.status = 'full';
+    }
+    await pod.save();
+
+    await pod.populate('members', 'firstName lastName email role');
+
+    res.json({
+      success: true,
+      pod
+    });
+  } catch (error) {
+    console.error('Join pod error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/pods/:id/leave', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid pod ID' });
+    }
+
+    const pod = await Pod.findById(id);
+    if (!pod) {
+      return res.status(404).json({ message: 'Pod not found' });
+    }
+
+    // Check if user is a member
+    if (!pod.members.includes(req.user.id)) {
+      return res.status(400).json({ message: 'You are not a member of this pod' });
+    }
+
+    // Remove user from pod
+    pod.members = pod.members.filter(memberId => memberId.toString() !== req.user.id);
+    if (pod.status === 'full' && pod.members.length < pod.maxMembers) {
+      pod.status = 'active';
+    }
+    await pod.save();
+
+    await pod.populate('members', 'firstName lastName email role');
+
+    res.json({
+      success: true,
+      pod
+    });
+  } catch (error) {
+    console.error('Leave pod error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/pods/my-pods', authenticateToken, async (req, res) => {
+  try {
+    const pods = await Pod.find({ members: req.user.id })
+      .populate('createdBy', 'firstName lastName email')
+      .populate('members', 'firstName lastName email role')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      pods
+    });
+  } catch (error) {
+    console.error('Get user pods error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Chat API endpoints
+app.get('/api/chat', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    const chats = await Chat.find({
+      participants: userId
+    }).populate('participants', 'firstName lastName email role');
+
+    res.json({
+      success: true,
+      chats
+    });
+  } catch (error) {
+    console.error('Get chats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/chat/conversations', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    const conversations = await Chat.find({ participants: userId })
+      .populate('participants', 'firstName lastName email role')
+      .populate('lastMessage.sender', 'firstName lastName')
+      .sort({ updatedAt: -1 });
+
+    res.json({
+      success: true,
+      conversations
+    });
+  } catch (error) {
+    console.error('Get conversations error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/chat/:chatId/messages', authenticateToken, async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const userId = req.user.id;
+
+    const chat = await Chat.findOne({
+      _id: chatId,
+      participants: userId
+    }).populate('messages.sender', 'firstName lastName email');
+
+    if (!chat) {
+      return res.status(404).json({ message: 'Chat not found' });
+    }
+
+    res.json({
+      success: true,
+      messages: chat.messages
+    });
+  } catch (error) {
+    console.error('Get messages error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/chat/create', authenticateToken, async (req, res) => {
+  try {
+    const { participantId } = req.body;
+    const userId = req.user.id;
+
+    // Check if chat already exists
+    let chat = await Chat.findOne({
+      participants: { $all: [userId, participantId] }
+    }).populate('participants', 'firstName lastName email role');
+
+    if (!chat) {
+      // Create new chat
+      chat = new Chat({
+        participants: [userId, participantId],
+        messages: []
+      });
+      await chat.save();
+      await chat.populate('participants', 'firstName lastName email role');
+    }
+
+    res.json({
+      success: true,
+      chat
+    });
+  } catch (error) {
+    console.error('Create chat error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'Server is running' });
 });
 
+// Socket.IO connection handling
+const connectedUsers = new Map();
+
+io.on('connection', (socket) => {
+  console.log('User connected:', socket.id);
+
+  // Join user to their personal room
+  socket.on('join', (userId) => {
+    connectedUsers.set(userId, socket.id);
+    socket.join(userId);
+    console.log(`User ${userId} joined their room`);
+  });
+
+  // Handle sending messages
+  socket.on('send_message', async (data) => {
+    try {
+      const { chatId, senderId, content, recipientId } = data;
+      
+      // Save message to database
+      const message = {
+        sender: senderId,
+        content: content,
+        timestamp: new Date(),
+        readBy: [senderId]
+      };
+
+      const chat = await Chat.findByIdAndUpdate(
+        chatId,
+        {
+          $push: { messages: message },
+          $set: {
+            lastMessage: {
+              content: content,
+              timestamp: new Date(),
+              sender: senderId
+            },
+            updatedAt: new Date()
+          }
+        },
+        { new: true }
+      ).populate('messages.sender', 'firstName lastName');
+
+      // Send message to recipient if online
+      if (connectedUsers.has(recipientId)) {
+        io.to(connectedUsers.get(recipientId)).emit('new_message', {
+          chatId,
+          message: chat.messages[chat.messages.length - 1]
+        });
+      }
+
+      // Send confirmation back to sender
+      socket.emit('message_sent', {
+        chatId,
+        message: chat.messages[chat.messages.length - 1]
+      });
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      socket.emit('message_error', { error: 'Failed to send message' });
+    }
+  });
+
+  // Handle typing indicators
+  socket.on('typing', (data) => {
+    const { chatId, userId, isTyping } = data;
+    socket.to(chatId).emit('user_typing', { userId, isTyping });
+  });
+
+  // Handle disconnect
+  socket.on('disconnect', () => {
+    console.log('User disconnected:', socket.id);
+    // Remove user from connected users
+    for (let [userId, socketId] of connectedUsers.entries()) {
+      if (socketId === socket.id) {
+        connectedUsers.delete(userId);
+        break;
+      }
+    }
+  });
+});
+
 // Start server
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/api/health`);
 });

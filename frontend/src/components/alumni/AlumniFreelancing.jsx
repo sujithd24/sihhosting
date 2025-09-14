@@ -75,97 +75,73 @@ const AlumniFreelancing = () => {
   const loadFreelancingData = async () => {
     try {
       setLoading(true);
-      // Mock data for freelancing profile
-      const mockProfile = {
-        id: '1',
-        isActive: true,
-        title: 'Senior Full-Stack Developer',
-        description: 'Experienced developer specializing in React, Node.js, and cloud technologies. Available for mentoring and project collaboration.',
-        skills: ['React', 'Node.js', 'MongoDB', 'AWS', 'TypeScript', 'Docker'],
-        hourlyRate: 75,
-        experience: '5+ years',
-        availability: 'Part-time',
-        rating: 4.8,
-        completedProjects: 12,
-        totalEarnings: 15000,
-        responseTime: 'Within 2 hours',
-        languages: ['English', 'Spanish'],
-        timezone: 'PST',
-        portfolio: [
-          {
-            title: 'E-commerce Platform',
-            description: 'Full-stack e-commerce solution with React and Node.js',
-            url: 'https://example.com/project1',
-            image: null
-          },
-          {
-            title: 'Mobile App Backend',
-            description: 'Scalable API for mobile application',
-            url: 'https://example.com/project2',
-            image: null
-          }
-        ]
+      
+      // Load freelancing profile from API
+      const profileResponse = await freelancingAPI.getFreelancerProfile();
+      const profileData = profileResponse.data.freelancer || {};
+      
+      // Transform API data to match component expectations
+      const transformedProfile = {
+        id: profileData._id || '',
+        isActive: profileData.status === 'active',
+        title: profileData.title || '',
+        description: profileData.description || '',
+        skills: profileData.skills || [],
+        hourlyRate: profileData.hourlyRate || 0,
+        experience: profileData.experience || '',
+        availability: profileData.availability || '',
+        rating: profileData.rating || 0,
+        completedProjects: profileData.completedProjects || 0,
+        totalEarnings: profileData.totalEarnings || 0,
+        responseTime: profileData.responseTime || '',
+        languages: profileData.languages || [],
+        timezone: profileData.timezone || '',
+        portfolio: profileData.portfolio || [],
+        certifications: profileData.certifications || [],
+        education: profileData.education || '',
+        location: profileData.location || '',
+        joinedDate: profileData.createdAt ? new Date(profileData.createdAt) : null,
+        lastActive: profileData.updatedAt ? new Date(profileData.updatedAt) : null
       };
+      
+      // Load freelancing projects from API
+      const projectsResponse = await freelancingAPI.getFreelanceProjects();
+      const projectsData = projectsResponse.data.projects || [];
+      
+      const transformedProjects = projectsData.map(project => ({
+        id: project._id,
+        title: project.title || '',
+        client: project.client || '',
+        description: project.description || '',
+        budget: project.budget || 0,
+        status: project.status || '',
+        startDate: project.startDate ? new Date(project.startDate) : null,
+        deadline: project.deadline ? new Date(project.deadline) : null,
+        category: project.category || '',
+        skills: project.skills || [],
+        progress: project.progress || 0
+      }));
+      
+      // Load inquiries from API
+      const inquiriesResponse = await freelancingAPI.getInquiries();
+      const inquiriesData = inquiriesResponse.data.inquiries || [];
+      
+      const transformedInquiries = inquiriesData.map(inquiry => ({
+        id: inquiry._id,
+        clientName: inquiry.clientName || '',
+        clientEmail: inquiry.clientEmail || '',
+        projectTitle: inquiry.projectTitle || '',
+        message: inquiry.message || '',
+        budget: inquiry.budget || 0,
+        timeline: inquiry.timeline || '',
+        status: inquiry.status || '',
+        receivedDate: inquiry.createdAt ? new Date(inquiry.createdAt) : null,
+        skills: inquiry.skills || []
+      }));
 
-      const mockProjects = [
-        {
-          id: '1',
-          title: 'E-commerce Website Development',
-          client: 'Tech Startup Inc.',
-          description: 'Build a full-stack e-commerce platform',
-          budget: 5000,
-          status: 'in_progress',
-          startDate: new Date('2024-01-15'),
-          deadline: new Date('2024-03-15'),
-          category: 'Web Development',
-          skills: ['React', 'Node.js', 'MongoDB'],
-          progress: 65
-        },
-        {
-          id: '2',
-          title: 'Mobile App Backend API',
-          client: 'Mobile Corp',
-          description: 'Develop RESTful API for mobile application',
-          budget: 3000,
-          status: 'completed',
-          startDate: new Date('2023-12-01'),
-          deadline: new Date('2024-01-31'),
-          category: 'Backend Development',
-          skills: ['Node.js', 'Express', 'MongoDB'],
-          progress: 100
-        }
-      ];
-
-      const mockInquiries = [
-        {
-          id: '1',
-          clientName: 'John Smith',
-          clientEmail: 'john@company.com',
-          projectTitle: 'Data Visualization Dashboard',
-          message: 'Hi! I\'m looking for someone to help build a React dashboard for data visualization. Are you available?',
-          budget: 4000,
-          timeline: '2 months',
-          status: 'pending',
-          receivedDate: new Date('2024-02-10'),
-          skills: ['React', 'D3.js', 'Data Visualization']
-        },
-        {
-          id: '2',
-          clientName: 'Sarah Johnson',
-          clientEmail: 'sarah@startup.com',
-          projectTitle: 'API Integration',
-          message: 'We need help integrating third-party APIs into our existing system. Can you help?',
-          budget: 2500,
-          timeline: '1 month',
-          status: 'responded',
-          receivedDate: new Date('2024-02-08'),
-          skills: ['Node.js', 'API Integration', 'REST']
-        }
-      ];
-
-      setProfile(mockProfile);
-      setProjects(mockProjects);
-      setInquiries(mockInquiries);
+      setProfile(transformedProfile);
+      setProjects(transformedProjects);
+      setInquiries(transformedInquiries);
     } catch (error) {
       console.error('Error loading freelancing data:', error);
       showNotification('Failed to load freelancing data', 'error');

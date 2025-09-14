@@ -27,8 +27,10 @@ import {
   SmartToy as MentorBotIcon,
   ExpandLess,
   ExpandMore,
+  Logout as LogoutIcon,
 } from '@mui/icons-material';
 import { USER_ROLES, ROUTES } from '../../constants';
+import { useAuth } from '../../contexts/AuthContext';
 
 /**
  * Sidebar component for navigation
@@ -37,6 +39,7 @@ import { USER_ROLES, ROUTES } from '../../constants';
 const Sidebar = ({ open, onClose, userRole }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { logout } = useAuth();
   const [expandedItems, setExpandedItems] = React.useState({});
 
   // Handle menu item click
@@ -56,6 +59,14 @@ const Sidebar = ({ open, onClose, userRole }) => {
   // Check if current path is active
   const isActive = (path) => {
     return location.pathname === path;
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    if (window.confirm('Are you sure you want to logout?')) {
+      logout();
+      navigate(ROUTES.LOGIN, { replace: true });
+    }
   };
 
   // Get menu items based on user role
@@ -269,8 +280,36 @@ const Sidebar = ({ open, onClose, userRole }) => {
         ))}
       </List>
 
+      {/* Logout Button */}
+      <Box sx={{ mt: 'auto', p: 1 }}>
+        <ListItem disablePadding>
+          <ListItemButton
+            onClick={handleLogout}
+            sx={{
+              borderRadius: 1,
+              color: 'error.main',
+              '&:hover': {
+                bgcolor: 'error.light',
+                color: 'error.contrastText',
+              },
+            }}
+          >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <LogoutIcon />
+            </ListItemIcon>
+            <ListItemText 
+              primary="Logout"
+              primaryTypographyProps={{
+                fontSize: '0.9rem',
+                fontWeight: 'medium',
+              }}
+            />
+          </ListItemButton>
+        </ListItem>
+      </Box>
+
       {/* Sidebar Footer */}
-      <Box sx={{ mt: 'auto', p: 2, borderTop: 1, borderColor: 'divider' }}>
+      <Box sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
         <Typography variant="caption" color="text.secondary" display="block" textAlign="center">
           Alumni Network Platform v1.0
         </Typography>

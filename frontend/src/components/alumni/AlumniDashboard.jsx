@@ -15,6 +15,8 @@ import {
   ListItemText,
   IconButton,
   Tooltip,
+  Drawer,
+  Badge,
 } from '@mui/material';
 import {
   Person as PersonIcon,
@@ -26,6 +28,8 @@ import {
   Work as WorkIcon,
   TrendingUp as TrendingUpIcon,
   Notifications as NotificationsIcon,
+  Message as MessageIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,6 +37,8 @@ import { projectsAPI, eventsAPI, creditsAPI, podsAPI } from '../../services/api'
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import ChatList from '../shared/ChatList';
+import RealTimeChat from '../shared/RealTimeChat';
 
 /**
  * Alumni Dashboard - Main overview page for alumni
@@ -56,6 +62,10 @@ const AlumniDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  
+  // Chat state
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   // Load dashboard data on component mount
   useEffect(() => {
@@ -67,9 +77,9 @@ const AlumniDashboard = () => {
     try {
       setLoading(true);
       
-      // Load user's projects
+      // Load user's projects (created by alumni)
       const projectsResponse = await projectsAPI.getProjects({ 
-        alumniId: user?.id,
+        createdBy: user?.id,
         limit: 5 
       });
       setRecentProjects(projectsResponse.data.projects || []);
@@ -87,28 +97,66 @@ const AlumniDashboard = () => {
       setRecentPods(podsResponse.data.pods || []);
 
       // Load user's credits
-      const creditsResponse = await creditsAPI.getCredits();
-      setStats(prev => ({
-        ...prev,
-        totalCredits: creditsResponse.data.totalCredits || 0,
-      }));
+      try {
+        const creditsResponse = await creditsAPI.getCredits();
+        setStats(prev => ({
+          ...prev,
+          totalCredits: creditsResponse.data.totalCredits || 0,
+        }));
+      } catch (creditsError) {
+        console.log('Credits API not available');
+        setStats(prev => ({
+          ...prev,
+          totalCredits: 0,
+        }));
+      }
 
-      // Mock stats for now
+      // Calculate real stats from data
+      const projects = projectsResponse.data.projects || [];
       setStats(prev => ({
         ...prev,
-        totalProjects: projectsResponse.data.projects?.length || 0,
-        activeProjects: projectsResponse.data.projects?.filter(p => p.status === 'in_progress').length || 0,
-        completedProjects: projectsResponse.data.projects?.filter(p => p.status === 'completed').length || 0,
+        totalProjects: projects.length,
+        activeProjects: projects.filter(p => p.status === 'active').length,
+        completedProjects: projects.filter(p => p.status === 'completed').length,
         totalPods: podsResponse.data.pods?.length || 0,
-        mentoringHours: 45, // Mock data
+        mentoringHours: 0, // Load from database when API is available
       }));
 
-      // Mock notifications
-      setNotifications([
-        { id: 1, message: 'New project application received', type: 'info', time: '2 hours ago' },
-        { id: 2, message: 'Pod meeting scheduled for tomorrow', type: 'success', time: '4 hours ago' },
-        { id: 3, message: 'You earned 50 credits for mentoring', type: 'success', time: '1 day ago' },
-      ]);
+      // Real notifications based on data
+      const notifications = [];
+      
+      // Check for new project applications
+      const projectsWithApplications = projects.filter(p => p.applications && p.applications.length > 0);
+      if (projectsWithApplications.length > 0) {
+        notifications.push({
+          id: 1,
+          message: `${projectsWithApplications.length} project(s) have new applications`,
+          type: 'info',
+          time: 'Recently'
+        });
+      }
+
+      // Check for upcoming pod meetings
+      if (podsResponse.data.pods && podsResponse.data.pods.length > 0) {
+        notifications.push({
+          id: 2,
+          message: `You are part of ${podsResponse.data.pods.length} pod(s)`,
+          type: 'success',
+          time: 'Active'
+        });
+      }
+
+      // Check for upcoming events
+      if (eventsResponse.data.events && eventsResponse.data.events.length > 0) {
+        notifications.push({
+          id: 3,
+          message: `${eventsResponse.data.events.length} upcoming event(s)`,
+          type: 'info',
+          time: 'This week'
+        });
+      }
+
+      setNotifications(notifications);
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -128,28 +176,36 @@ const AlumniDashboard = () => {
     setNotification(prev => ({ ...prev, open: false }));
   };
 
+  // Chat handlers
+  const handleChatOpen = () => {
+    setChatOpen(true);
+  };
+
+  const handleChatClose = () => {
+    setChatOpen(false);
+    setSelectedUser(null);
+  };
+
+  const handleUserSelect = (user) => {
+    setSelectedUser(user);
+  };
+
   // Data for charts
   const projectStatusData = [
     { name: 'Active', value: stats.activeProjects, color: '#1976d2' },
     { name: 'Completed', value: stats.completedProjects, color: '#2e7d32' },
   ];
 
-  const creditsData = [
-    { month: 'Jan', credits: 120 },
-    { month: 'Feb', credits: 150 },
-    { month: 'Mar', credits: 180 },
-    { month: 'Apr', credits: 200 },
-    { month: 'May', credits: 250 },
-    { month: 'Jun', credits: 300 },
-  ];
+  // Credits data will be loaded from API - for now show empty data
+  const creditsData = [];
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <Sidebar open={true} userRole="alumni" />
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        {/* Sidebar */}
+        <Sidebar open={true} userRole="alumni" />
 
-      {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
+        {/* Main Content */}
+        <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Box>
@@ -161,12 +217,28 @@ const AlumniDashboard = () => {
             </Typography>
           </Box>
           <Box display="flex" alignItems="center" gap={2}>
+            <Tooltip title="Messages">
+              <IconButton 
+                onClick={handleChatOpen}
+                sx={{ 
+                  bgcolor: 'secondary.main', 
+                  color: 'white', 
+                  '&:hover': { bgcolor: 'secondary.dark' }
+                }}
+              >
+                <MessageIcon />
+              </IconButton>
+            </Tooltip>
             <Tooltip title="Notifications">
               <IconButton>
                 <NotificationsIcon />
               </IconButton>
             </Tooltip>
-            <Button variant="contained" startIcon={<WorkIcon />}>
+            <Button 
+              variant="contained" 
+              startIcon={<WorkIcon />}
+              onClick={() => window.location.href = '/alumni/projects'}
+            >
               Create Project
             </Button>
           </Box>
@@ -308,7 +380,11 @@ const AlumniDashboard = () => {
                   <Typography variant="h6">
                     Recent Projects
                   </Typography>
-                  <Button size="small" variant="outlined">
+                  <Button 
+                    size="small" 
+                    variant="outlined"
+                    onClick={() => window.location.href = '/alumni/projects'}
+                  >
                     View All
                   </Button>
                 </Box>
@@ -357,7 +433,11 @@ const AlumniDashboard = () => {
                   <Typography variant="h6">
                     Upcoming Events
                   </Typography>
-                  <Button size="small" variant="outlined">
+                  <Button 
+                    size="small" 
+                    variant="outlined"
+                    onClick={() => window.location.href = '/alumni/events'}
+                  >
                     View All
                   </Button>
                 </Box>
@@ -406,7 +486,11 @@ const AlumniDashboard = () => {
                   <Typography variant="h6">
                     My Pods
                   </Typography>
-                  <Button size="small" variant="outlined">
+                  <Button 
+                    size="small" 
+                    variant="outlined"
+                    onClick={() => window.location.href = '/alumni/pods'}
+                  >
                     View All
                   </Button>
                 </Box>
@@ -482,6 +566,37 @@ const AlumniDashboard = () => {
           onClose={handleNotificationClose}
           message={notification.message}
           type={notification.type}
+        />
+
+        {/* Chat Drawer */}
+        <Drawer
+          anchor="right"
+          open={chatOpen}
+          onClose={handleChatClose}
+          sx={{
+            '& .MuiDrawer-paper': {
+              width: 350,
+              boxSizing: 'border-box',
+            },
+          }}
+        >
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Typography variant="h6">Messages</Typography>
+            <IconButton onClick={handleChatClose}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <ChatList 
+            onUserSelect={handleUserSelect}
+            selectedUserId={selectedUser?._id}
+          />
+        </Drawer>
+
+        {/* Real-time Chat */}
+        <RealTimeChat
+          open={!!selectedUser}
+          onClose={() => setSelectedUser(null)}
+          selectedUser={selectedUser}
         />
       </Box>
     </Box>

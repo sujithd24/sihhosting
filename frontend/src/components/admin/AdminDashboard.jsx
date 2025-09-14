@@ -10,6 +10,13 @@ import {
   LinearProgress,
   IconButton,
   Tooltip,
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Badge,
 } from '@mui/material';
 import {
   People as PeopleIcon,
@@ -18,6 +25,8 @@ import {
   School as SchoolIcon,
   Work as WorkIcon,
   Refresh as RefreshIcon,
+  Message as MessageIcon,
+  Close as CloseIcon,
 } from '@mui/icons-material';
 import { DataGrid } from '@mui/x-data-grid';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
@@ -26,6 +35,8 @@ import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import ChatList from '../shared/ChatList';
+import RealTimeChat from '../shared/RealTimeChat';
 
 /**
  * Admin Dashboard - Main overview page for administrators
@@ -46,6 +57,10 @@ const AdminDashboard = () => {
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  
+  // Chat state
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   // Load dashboard data on component mount
   useEffect(() => {
@@ -96,6 +111,20 @@ const AdminDashboard = () => {
     loadDashboardData();
   };
 
+  // Chat handlers
+  const handleChatOpen = () => {
+    setChatOpen(true);
+  };
+
+  const handleChatClose = () => {
+    setChatOpen(false);
+    setSelectedUser(null);
+  };
+
+  const handleUserSelect = (user) => {
+    setSelectedUser(user);
+  };
+
   // Data for charts
   const userDistributionData = [
     { name: 'Alumni', value: stats.totalAlumni, color: '#1976d2' },
@@ -128,12 +157,12 @@ const AdminDashboard = () => {
   ];
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <Sidebar open={true} userRole="admin" />
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        {/* Sidebar */}
+        <Sidebar open={true} userRole="admin" />
 
-      {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3,  maxWidth: 'calc(100vw - 280px)' }}>
+        {/* Main Content */}
+        <Box component="main" sx={{ flexGrow: 1, p: 3,  maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header with refresh button */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
           <Box>
@@ -144,22 +173,37 @@ const AdminDashboard = () => {
               Welcome back! Here's what's happening with your platform.
             </Typography>
           </Box>
-          <Tooltip title="Refresh Data">
-            <span>
+          <Box>
+            <Tooltip title="Messages">
               <IconButton 
-                onClick={handleRefresh} 
-                disabled={loading}
+                onClick={handleChatOpen}
                 sx={{ 
-                  bgcolor: 'primary.main', 
+                  bgcolor: 'secondary.main', 
                   color: 'white', 
-                  '&:hover': { bgcolor: 'primary.dark' },
-                  '&:disabled': { bgcolor: 'grey.300' }
+                  mr: 1,
+                  '&:hover': { bgcolor: 'secondary.dark' }
                 }}
               >
-                <RefreshIcon />
+                <MessageIcon />
               </IconButton>
-            </span>
-          </Tooltip>
+            </Tooltip>
+            <Tooltip title="Refresh Data">
+              <span>
+                <IconButton 
+                  onClick={handleRefresh} 
+                  disabled={loading}
+                  sx={{ 
+                    bgcolor: 'primary.main', 
+                    color: 'white', 
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    '&:disabled': { bgcolor: 'grey.300' }
+                  }}
+                >
+                  <RefreshIcon />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Box>
         </Box>
 
         {loading && <LinearProgress sx={{ mb: 2 }} />}
@@ -388,6 +432,37 @@ const AdminDashboard = () => {
           onClose={handleNotificationClose}
           message={notification.message}
           type={notification.type}
+        />
+
+        {/* Chat Drawer */}
+        <Drawer
+          anchor="right"
+          open={chatOpen}
+          onClose={handleChatClose}
+          sx={{
+            '& .MuiDrawer-paper': {
+              width: 350,
+              boxSizing: 'border-box',
+            },
+          }}
+        >
+          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Typography variant="h6">Messages</Typography>
+            <IconButton onClick={handleChatClose}>
+              <CloseIcon />
+            </IconButton>
+          </Box>
+          <ChatList 
+            onUserSelect={handleUserSelect}
+            selectedUserId={selectedUser?._id}
+          />
+        </Drawer>
+
+        {/* Real-time Chat */}
+        <RealTimeChat
+          open={!!selectedUser}
+          onClose={() => setSelectedUser(null)}
+          selectedUser={selectedUser}
         />
       </Box>
     </Box>

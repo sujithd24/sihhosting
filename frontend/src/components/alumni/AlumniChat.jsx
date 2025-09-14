@@ -68,66 +68,28 @@ const AlumniChat = () => {
   const loadChats = async () => {
     try {
       setLoading(true);
-      // Mock data for chats
-      const mockChats = [
-        {
-          id: '1',
-          participant: {
-            id: '1',
-            name: 'John Doe',
-            role: 'student',
-            avatar: null,
-            status: 'online'
-          },
-          lastMessage: 'Thank you for the guidance on the React project!',
-          lastMessageTime: new Date('2024-02-10T14:30:00'),
-          unreadCount: 2,
-          type: 'student'
+      
+      // Load chats from API
+      const response = await chatAPI.getChats();
+      const chatsData = response.data.chats || [];
+      
+      // Transform API data to match component expectations
+      const transformedChats = chatsData.map(chat => ({
+        id: chat._id,
+        participant: {
+          id: chat.participant._id,
+          name: `${chat.participant.firstName} ${chat.participant.lastName}`,
+          role: chat.participant.role,
+          avatar: chat.participant.avatar || null,
+          status: chat.participant.status || 'offline'
         },
-        {
-          id: '2',
-          participant: {
-            id: '2',
-            name: 'Sarah Wilson',
-            role: 'alumni',
-            avatar: null,
-            status: 'offline'
-          },
-          lastMessage: 'Let\'s discuss the upcoming tech meetup',
-          lastMessageTime: new Date('2024-02-09T16:45:00'),
-          unreadCount: 0,
-          type: 'alumni'
-        },
-        {
-          id: '3',
-          participant: {
-            id: '3',
-            name: 'Mike Johnson',
-            role: 'student',
-            avatar: null,
-            status: 'online'
-          },
-          lastMessage: 'I have a question about the data science project',
-          lastMessageTime: new Date('2024-02-08T10:15:00'),
-          unreadCount: 1,
-          type: 'student'
-        },
-        {
-          id: '4',
-          participant: {
-            id: '4',
-            name: 'Lisa Davis',
-            role: 'alumni',
-            avatar: null,
-            status: 'online'
-          },
-          lastMessage: 'Great work on the UI design!',
-          lastMessageTime: new Date('2024-02-07T09:20:00'),
-          unreadCount: 0,
-          type: 'alumni'
-        }
-      ];
-      setChats(mockChats);
+        lastMessage: chat.lastMessage || '',
+        lastMessageTime: chat.lastMessageTime ? new Date(chat.lastMessageTime) : null,
+        unreadCount: chat.unreadCount || 0,
+        type: chat.participant.role
+      }));
+      
+      setChats(transformedChats);
     } catch (error) {
       console.error('Error loading chats:', error);
       showNotification('Failed to load chats', 'error');
@@ -138,50 +100,21 @@ const AlumniChat = () => {
 
   const loadMessages = async (chatId) => {
     try {
-      // Mock data for messages
-      const mockMessages = [
-        {
-          id: '1',
-          senderId: '1',
-          senderName: 'John Doe',
-          content: 'Hi! I\'m working on the React project you suggested. Could you help me with state management?',
-          timestamp: new Date('2024-02-10T14:00:00'),
-          type: 'received'
-        },
-        {
-          id: '2',
-          senderId: 'me',
-          senderName: 'You',
-          content: 'Of course! What specific part of state management are you struggling with?',
-          timestamp: new Date('2024-02-10T14:05:00'),
-          type: 'sent'
-        },
-        {
-          id: '3',
-          senderId: '1',
-          senderName: 'John Doe',
-          content: 'I\'m having trouble with managing complex state in a component with multiple forms.',
-          timestamp: new Date('2024-02-10T14:10:00'),
-          type: 'received'
-        },
-        {
-          id: '4',
-          senderId: 'me',
-          senderName: 'You',
-          content: 'I recommend using useReducer for complex state. Would you like me to show you an example?',
-          timestamp: new Date('2024-02-10T14:15:00'),
-          type: 'sent'
-        },
-        {
-          id: '5',
-          senderId: '1',
-          senderName: 'John Doe',
-          content: 'Yes, that would be very helpful! Thank you for the guidance on the React project!',
-          timestamp: new Date('2024-02-10T14:30:00'),
-          type: 'received'
-        }
-      ];
-      setMessages(mockMessages);
+      // Load messages from API
+      const response = await chatAPI.getMessages(chatId);
+      const messagesData = response.data.messages || [];
+      
+      // Transform API data to match component expectations
+      const transformedMessages = messagesData.map(message => ({
+        id: message._id,
+        senderId: message.sender,
+        senderName: message.senderName || '',
+        content: message.content || '',
+        timestamp: message.createdAt ? new Date(message.createdAt) : null,
+        type: message.type || 'received'
+      }));
+      
+      setMessages(transformedMessages);
     } catch (error) {
       console.error('Error loading messages:', error);
       showNotification('Failed to load messages', 'error');

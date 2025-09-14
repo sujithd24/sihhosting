@@ -81,6 +81,9 @@ export const eventsAPI = {
   // Get all events
   getEvents: (params) => api.get('/events', { params }),
   
+  // Get my events (registered events)
+  getMyEvents: () => api.get('/events/my-events'),
+  
   // Get event by ID
   getEventById: (id) => api.get(`/events/${id}`),
   
@@ -95,6 +98,9 @@ export const eventsAPI = {
   
   // Register for event
   registerForEvent: (eventId) => api.post(`/events/${eventId}/register`),
+  
+  // Unregister from event
+  unregisterFromEvent: (eventId) => api.post(`/events/${eventId}/unregister`),
   
   // Send event reminder
   sendEventReminder: (eventId) => api.post(`/events/${eventId}/remind`),
@@ -170,17 +176,23 @@ export const creditsAPI = {
 
 // Chat API
 export const chatAPI = {
-  // Get chat messages
-  getMessages: (chatId, params) => api.get(`/chat/${chatId}/messages`, { params }),
+  // Get all conversations for current user
+  getConversations: () => api.get('/chat/conversations'),
   
-  // Send message
+  // Get messages for a specific chat
+  getMessages: (chatId) => api.get(`/chat/${chatId}/messages`),
+  
+  // Create or get existing chat with a user
+  createChat: (participantId) => api.post('/chat/create', { participantId }),
+  
+  // Send message (for non-real-time fallback)
   sendMessage: (chatId, message) => api.post(`/chat/${chatId}/messages`, message),
   
-  // Get user's chats
+  // Get user's chats (alternative endpoint)
   getUserChats: () => api.get('/chat'),
   
-  // Create new chat
-  createChat: (participantId) => api.post('/chat', { participantId }),
+  // Get chats (alias for getUserChats)
+  getChats: () => api.get('/chat'),
   
   // Delete chat
   deleteChat: (chatId) => api.delete(`/chat/${chatId}`),
@@ -215,6 +227,7 @@ export const analyticsAPI = {
   // Get stored monthly activity data
   getMonthlyActivityStored: () => api.get('/analytics/monthly-activity-stored'),
 };
+
 
 // Scholarships API
 export const scholarshipsAPI = {

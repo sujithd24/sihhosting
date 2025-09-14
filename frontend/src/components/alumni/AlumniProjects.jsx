@@ -94,55 +94,29 @@ const AlumniProjects = () => {
   const loadProjects = async () => {
     try {
       setLoading(true);
-      // Mock data for projects
-      const mockProjects = [
-        {
-          id: '1',
-          title: 'E-commerce Website Development',
-          description: 'Build a full-stack e-commerce platform using React and Node.js',
-          requirements: 'Experience with React, Node.js, MongoDB, and payment integration',
-          skills: ['React', 'Node.js', 'MongoDB', 'Stripe API'],
-          duration: '3 months',
-          budget: 2000,
-          deadline: new Date('2024-04-15'),
-          maxParticipants: 2,
-          category: 'Web Development',
-          status: 'active',
-          applications: 5,
-          createdAt: new Date('2024-01-15'),
-        },
-        {
-          id: '2',
-          title: 'Mobile App UI/UX Design',
-          description: 'Design user interface and user experience for a mobile banking app',
-          requirements: 'Proficiency in Figma, Adobe XD, and mobile design principles',
-          skills: ['UI/UX Design', 'Figma', 'Adobe XD', 'Mobile Design'],
-          duration: '2 months',
-          budget: 1500,
-          deadline: new Date('2024-03-30'),
-          maxParticipants: 1,
-          category: 'Design',
-          status: 'completed',
-          applications: 8,
-          createdAt: new Date('2024-01-10'),
-        },
-        {
-          id: '3',
-          title: 'Data Analysis Dashboard',
-          description: 'Create a Python-based analytics dashboard for business intelligence',
-          requirements: 'Python, Pandas, Matplotlib, and data visualization skills',
-          skills: ['Python', 'Pandas', 'Matplotlib', 'Data Analysis'],
-          duration: '1.5 months',
-          budget: 1200,
-          deadline: new Date('2024-03-15'),
-          maxParticipants: 1,
-          category: 'Data Science',
-          status: 'active',
-          applications: 3,
-          createdAt: new Date('2024-01-20'),
-        },
-      ];
-      setProjects(mockProjects);
+      
+      // Load projects from API
+      const response = await projectsAPI.getProjects({ limit: 20 });
+      const projectsData = response.data.projects || [];
+      
+      // Transform API data to match component expectations
+      const transformedProjects = projectsData.map(project => ({
+        id: project._id,
+        title: project.title,
+        description: project.description || '',
+        requirements: project.requirements || '',
+        skills: project.skills || [],
+        duration: project.duration || '',
+        budget: project.budget || 0,
+        deadline: project.deadline ? new Date(project.deadline) : null,
+        maxParticipants: project.maxParticipants || 0,
+        category: project.category || '',
+        status: project.status || '',
+        applications: project.applications || 0,
+        createdAt: project.createdAt ? new Date(project.createdAt) : null,
+      }));
+      
+      setProjects(transformedProjects);
     } catch (error) {
       console.error('Error loading projects:', error);
       showNotification('Failed to load projects', 'error');
@@ -153,40 +127,23 @@ const AlumniProjects = () => {
 
   const loadApplications = async () => {
     try {
-      // Mock data for applications
-      const mockApplications = [
-        {
-          id: '1',
-          projectId: '1',
-          studentName: 'John Doe',
-          studentEmail: 'john@student.com',
-          studentSkills: ['React', 'Node.js', 'JavaScript'],
-          coverLetter: 'I have 2 years of experience with React and Node.js...',
-          status: 'pending',
-          appliedDate: new Date('2024-01-20'),
-        },
-        {
-          id: '2',
-          projectId: '1',
-          studentName: 'Jane Smith',
-          studentEmail: 'jane@student.com',
-          studentSkills: ['React', 'MongoDB', 'Express'],
-          coverLetter: 'I am passionate about web development and have worked on similar projects...',
-          status: 'approved',
-          appliedDate: new Date('2024-01-18'),
-        },
-        {
-          id: '3',
-          projectId: '2',
-          studentName: 'Mike Johnson',
-          studentEmail: 'mike@student.com',
-          studentSkills: ['Figma', 'UI/UX Design', 'Adobe XD'],
-          coverLetter: 'I specialize in mobile app design and have a strong portfolio...',
-          status: 'rejected',
-          appliedDate: new Date('2024-01-15'),
-        },
-      ];
-      setApplications(mockApplications);
+      // Load applications from API
+      const response = await projectsAPI.getProjectApplications();
+      const applicationsData = response.data.applications || [];
+      
+      // Transform API data to match component expectations
+      const transformedApplications = applicationsData.map(application => ({
+        id: application._id,
+        projectId: application.project,
+        studentName: application.student ? `${application.student.firstName} ${application.student.lastName}` : '',
+        studentEmail: application.student ? application.student.email : '',
+        studentSkills: application.student ? application.student.skills || [] : [],
+        coverLetter: application.coverLetter || '',
+        status: application.status || '',
+        appliedDate: application.createdAt ? new Date(application.createdAt) : null,
+      }));
+      
+      setApplications(transformedApplications);
     } catch (error) {
       console.error('Error loading applications:', error);
     }
@@ -231,6 +188,21 @@ const AlumniProjects = () => {
       category: project.category,
     });
     setProjectDialogOpen(true);
+  };
+
+  const handleViewApplications = (project) => {
+    // Filter applications for this specific project
+    const projectApplications = applications.filter(app => app.projectId === project.id);
+    
+    // Show applications in a dialog or navigate to applications view
+    if (projectApplications.length === 0) {
+      showNotification('No applications found for this project', 'info');
+    } else {
+      // You can implement a dialog to show applications or navigate to a dedicated view
+      showNotification(`Found ${projectApplications.length} application(s) for this project`, 'info');
+      // For now, we'll just show a notification. In a real app, you might want to open a dialog
+      // or navigate to a dedicated applications page
+    }
   };
 
   const handleDeleteProject = (project) => {
@@ -528,7 +500,10 @@ const AlumniProjects = () => {
                       </TableCell>
                       <TableCell>
                         <Tooltip title="View Applications">
-                          <IconButton size="small">
+                          <IconButton 
+                            size="small"
+                            onClick={() => handleViewApplications(project)}
+                          >
                             <ViewIcon />
                           </IconButton>
                         </Tooltip>
