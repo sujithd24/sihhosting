@@ -147,13 +147,22 @@ const StudentConnect = () => {
 
   const handleSendConnectionRequest = async () => {
     try {
-      // In a real app, this would send a connection request
+      setLoading(true);
+      
+      // Send connection request via API
+      await usersAPI.sendConnectionRequest(selectedAlumni.id);
+      
       showNotification('Connection request sent successfully!', 'success');
       setConnectionDialogOpen(false);
       setConnectionMessage('');
+      
+      // Reload alumni list to update connection status
+      loadAlumni();
     } catch (error) {
       console.error('Error sending connection request:', error);
       showNotification('Failed to send connection request', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 

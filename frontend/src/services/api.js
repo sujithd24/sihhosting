@@ -74,6 +74,25 @@ export const usersAPI = {
   
   // Block/Unblock user
   toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
+  
+  // Block user
+  blockUser: (userId) => api.post(`/users/${userId}/block`),
+  
+  // Unblock user
+  unblockUser: (userId) => api.delete(`/users/${userId}/block`),
+  
+  // Get blocked users
+  getBlockedUsers: () => api.get('/users/blocked'),
+  
+  // Connections
+  getConnections: () => api.get('/users/connections'),
+  sendConnectionRequest: (userId) => api.post(`/users/${userId}/connect`),
+  acceptConnection: (userId) => api.post(`/users/${userId}/accept-connection`),
+  rejectConnection: (userId) => api.post(`/users/${userId}/reject-connection`),
+  
+  // Notifications
+  getNotifications: () => api.get('/users/notifications'),
+  markNotificationRead: (notificationId) => api.put(`/users/notifications/${notificationId}/read`),
 };
 
 // Events API
@@ -104,6 +123,9 @@ export const eventsAPI = {
   
   // Send event reminder
   sendEventReminder: (eventId) => api.post(`/events/${eventId}/remind`),
+  
+  // Check event registration status
+  getEventRegistrationStatus: (eventId) => api.get(`/events/${eventId}/registration-status`),
 };
 
 // Projects API
@@ -134,6 +156,12 @@ export const projectsAPI = {
   // Reject project application
   rejectApplication: (projectId, applicationId) => 
     api.post(`/projects/${projectId}/applications/${applicationId}/reject`),
+  
+  // Get project applications (for alumni)
+  getProjectApplications: () => api.get('/projects/applications'),
+  
+  // Get my project applications (for students)
+  getMyProjectApplications: () => api.get('/projects/my-applications'),
 };
 
 // Pods API (Skill Exchange)
@@ -163,7 +191,10 @@ export const creditsAPI = {
   getCredits: () => api.get('/credits'),
   
   // Get user badges
-  getBadges: () => api.get('/badges'),
+  getBadges: () => api.get('/credits/badges'),
+  
+  // Get user transactions
+  getTransactions: () => api.get('/credits/transactions'),
   
   // Award credits
   awardCredits: (userId, credits, reason) => 
@@ -196,6 +227,16 @@ export const chatAPI = {
   
   // Delete chat
   deleteChat: (chatId) => api.delete(`/chat/${chatId}`),
+  
+  // Get available users for chat
+  getAvailableUsers: () => api.get('/chat/available-users'),
+  
+  // Pin/Unpin chat
+  pinChat: (chatId) => api.post(`/chat/${chatId}/pin`),
+  unpinChat: (chatId) => api.delete(`/chat/${chatId}/pin`),
+  
+  // Get pinned chats
+  getPinnedChats: () => api.get('/chat/pinned'),
 };
 
 // Analytics API (Admin only)
@@ -251,6 +292,9 @@ export const freelancingAPI = {
   // Get freelancers
   getFreelancers: (params) => api.get('/freelancers', { params }),
   
+  // Get current user's freelancer profile
+  getFreelancerProfile: () => api.get('/freelancers/profile'),
+  
   // Create freelancer profile
   createFreelancerProfile: (profileData) => api.post('/freelancers', profileData),
   
@@ -263,6 +307,12 @@ export const freelancingAPI = {
   // Contact freelancer
   contactFreelancer: (freelancerId, message) => 
     api.post(`/freelancers/${freelancerId}/contact`, { message }),
+  
+  // Get freelance projects for current user
+  getFreelanceProjects: () => api.get('/freelancers/projects'),
+  
+  // Get inquiries for current user
+  getInquiries: () => api.get('/freelancers/inquiries'),
 };
 
 // MentorBot API
@@ -276,6 +326,9 @@ export const mentorBotAPI = {
   // Escalate question to alumni
   escalateQuestion: (questionId, alumniId) => 
     api.post(`/mentor-bot/${questionId}/escalate`, { alumniId }),
+  
+  // Get user's questions
+  getUserQuestions: () => api.get('/mentor-bot/user-questions'),
 };
 
 export default api;

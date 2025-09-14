@@ -143,6 +143,32 @@ export const AuthProvider = ({ children }) => {
     return user ? user.role : null;
   };
 
+  // Update user profile
+  const updateUser = async (userData) => {
+    try {
+      setLoading(true);
+      const response = await authAPI.updateProfile(userData);
+      
+      if (response.data.success) {
+        // Update local user data
+        const updatedUser = { ...user, ...response.data.user };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        setUser(updatedUser);
+        return { success: true };
+      } else {
+        return { success: false, error: response.data.message || 'Update failed' };
+      }
+    } catch (error) {
+      console.error('Update profile error:', error);
+      return { 
+        success: false, 
+        error: error.response?.data?.message || error.message || 'Update failed' 
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Context value object
   const value = {
     user,
@@ -154,6 +180,7 @@ export const AuthProvider = ({ children }) => {
     hasRole,
     isAuthenticated,
     getUserRole,
+    updateUser,
   };
 
   return (

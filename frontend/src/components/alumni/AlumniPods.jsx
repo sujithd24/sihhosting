@@ -38,8 +38,10 @@ import {
   VideoCall as VideoCallIcon,
   Chat as ChatIcon,
   TrendingUp as TrendingUpIcon,
+  PersonAdd as JoinIcon,
 } from '@mui/icons-material';
 import { podsAPI } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -49,6 +51,9 @@ import NotificationSnackbar from '../shared/NotificationSnackbar';
  * AI-matched skill exchange pods for alumni and students
  */
 const AlumniPods = () => {
+  // Get user from auth context
+  const { user } = useAuth();
+  
   // State management
   const [pods, setPods] = useState([]);
   const [myPods, setMyPods] = useState([]);
@@ -87,20 +92,28 @@ const AlumniPods = () => {
       const response = await podsAPI.getPods({ limit: 20 });
       const podsData = response.data.pods || [];
       
+      // Filter pods to show only:
+      // 1. Pods created by the current user
+      // 2. Pods the current user is a member of
+      const userPods = podsData.filter(pod => 
+        (pod.createdBy && pod.createdBy._id === user?.id) || 
+        (pod.members && pod.members.some(member => member._id === user?.id))
+      );
+      
       // Transform API data to match component expectations
-      const transformedPods = podsData.map(pod => ({
+      const transformedPods = userPods.map(pod => ({
         id: pod._id,
         name: pod.name,
         description: pod.description || 'No description available',
         skills: pod.skills || [],
         members: pod.members ? pod.members.length : 0,
         maxMembers: pod.maxMembers || 10,
-        meetingFrequency: pod.meetingFrequency || '',
-        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : null,
-        createdBy: pod.createdBy ? `${pod.createdBy.firstName} ${pod.createdBy.lastName}` : '',
-        status: pod.status || '',
-        difficulty: pod.difficulty || '',
-        category: pod.category || ''
+        meetingFrequency: pod.meetingFrequency || 'weekly',
+        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Default to next week
+        createdBy: pod.createdBy ? `${pod.createdBy.firstName} ${pod.createdBy.lastName}` : 'Unknown',
+        status: pod.status || 'active',
+        difficulty: pod.difficulty || 'Intermediate',
+        category: pod.category || 'General'
       }));
       
       setPods(transformedPods);
@@ -122,10 +135,10 @@ const AlumniPods = () => {
       const transformedMyPods = myPodsData.map(pod => ({
         id: pod._id,
         name: pod.name,
-        role: pod.role || '',
-        joinedDate: pod.joinedDate ? new Date(pod.joinedDate) : null,
-        meetingsAttended: pod.meetingsAttended || 0,
-        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : null
+        role: pod.createdBy && pod.createdBy._id === user?.id ? 'Creator' : 'Member',
+        joinedDate: pod.createdAt ? new Date(pod.createdAt) : new Date(),
+        meetingsAttended: 0, // This would come from a separate meetings collection
+        nextMeeting: pod.nextMeeting ? new Date(pod.nextMeeting) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
       }));
       
       setMyPods(transformedMyPods);
@@ -172,9 +185,11 @@ const AlumniPods = () => {
 
   const handleJoinPod = async (pod) => {
     try {
-      // In a real app, this would join the pod
+      console.log('Joining pod:', pod.id);
+      await podsAPI.joinPod(pod.id);
       showNotification(`Successfully joined ${pod.name}!`, 'success');
       loadMyPods();
+      loadPods(); // Refresh pods list to update member count
     } catch (error) {
       console.error('Error joining pod:', error);
       showNotification('Failed to join pod', 'error');
@@ -183,9 +198,11 @@ const AlumniPods = () => {
 
   const handleLeavePod = async (pod) => {
     try {
-      // In a real app, this would leave the pod
+      console.log('Leaving pod:', pod.id);
+      await podsAPI.leavePod(pod.id);
       showNotification(`Left ${pod.name}`, 'info');
       loadMyPods();
+      loadPods(); // Refresh pods list to update member count
     } catch (error) {
       console.error('Error leaving pod:', error);
       showNotification('Failed to leave pod', 'error');
@@ -205,10 +222,39 @@ const AlumniPods = () => {
 
   const handleSavePod = async () => {
     try {
-      // In a real app, this would create the pod
+      // Validate required fields
+      if (!newPodData.name.trim()) {
+        showNotification('Pod name is required', 'error');
+        return;
+      }
+      if (!newPodData.description.trim()) {
+        showNotification('Pod description is required', 'error');
+        return;
+      }
+      if (newPodData.skills.length === 0) {
+        showNotification('At least one skill is required', 'error');
+        return;
+      }
+
+      // Create pod via API
+      const podData = {
+        name: newPodData.name.trim(),
+        description: newPodData.description.trim(),
+        skills: newPodData.skills,
+        maxMembers: newPodData.maxMembers,
+        meetingFrequency: newPodData.meetingFrequency,
+        status: 'active',
+        category: 'General',
+        difficulty: 'Intermediate'
+      };
+
+      console.log('Creating pod with data:', podData);
+      await podsAPI.createPod(podData);
+      
       showNotification('Pod created successfully!', 'success');
       setCreateDialogOpen(false);
       loadPods();
+      loadMyPods(); // Refresh my pods as well
     } catch (error) {
       console.error('Error creating pod:', error);
       showNotification('Failed to create pod', 'error');
@@ -308,10 +354,10 @@ const AlumniPods = () => {
         </Card>
 
         <Grid container spacing={3}>
-          {/* Available Pods */}
+          {/* My Pods */}
           <Grid item xs={12} md={8}>
             <Typography variant="h6" gutterBottom>
-              Available Pods
+              My Pods
             </Typography>
             <Grid container spacing={2}>
               {filteredPods.map((pod) => (
@@ -400,19 +446,19 @@ const AlumniPods = () => {
                     No pods found
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Try adjusting your search criteria or create a new pod
+                    You haven't created or joined any pods yet. Create a new pod to get started!
                   </Typography>
                 </CardContent>
               </Card>
             )}
           </Grid>
 
-          {/* My Pods */}
+          {/* Pod Details */}
           <Grid item xs={12} md={4}>
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>
-                  My Pods
+                  Pod Details
                 </Typography>
                 <List>
                   {myPods.map((pod, index) => (

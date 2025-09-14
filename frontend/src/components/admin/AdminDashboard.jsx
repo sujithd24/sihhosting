@@ -35,8 +35,7 @@ import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import ConfirmDialog from '../shared/ConfirmDialog';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
-import ChatList from '../shared/ChatList';
-import RealTimeChat from '../shared/RealTimeChat';
+import AdminChat from './AdminChat';
 
 /**
  * Admin Dashboard - Main overview page for administrators
@@ -57,10 +56,6 @@ const AdminDashboard = () => {
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
-  
-  // Chat state
-  const [chatOpen, setChatOpen] = useState(false);
-  const [selectedUser, setSelectedUser] = useState(null);
 
   // Load dashboard data on component mount
   useEffect(() => {
@@ -111,19 +106,6 @@ const AdminDashboard = () => {
     loadDashboardData();
   };
 
-  // Chat handlers
-  const handleChatOpen = () => {
-    setChatOpen(true);
-  };
-
-  const handleChatClose = () => {
-    setChatOpen(false);
-    setSelectedUser(null);
-  };
-
-  const handleUserSelect = (user) => {
-    setSelectedUser(user);
-  };
 
   // Data for charts
   const userDistributionData = [
@@ -175,17 +157,19 @@ const AdminDashboard = () => {
           </Box>
           <Box>
             <Tooltip title="Messages">
-              <IconButton 
-                onClick={handleChatOpen}
+              <Button
+                variant="contained"
+                startIcon={<MessageIcon />}
                 sx={{ 
                   bgcolor: 'secondary.main', 
                   color: 'white', 
                   mr: 1,
                   '&:hover': { bgcolor: 'secondary.dark' }
                 }}
+                onClick={() => window.location.href = '/admin/chat'}
               >
-                <MessageIcon />
-              </IconButton>
+                Messages
+              </Button>
             </Tooltip>
             <Tooltip title="Refresh Data">
               <span>
@@ -432,37 +416,6 @@ const AdminDashboard = () => {
           onClose={handleNotificationClose}
           message={notification.message}
           type={notification.type}
-        />
-
-        {/* Chat Drawer */}
-        <Drawer
-          anchor="right"
-          open={chatOpen}
-          onClose={handleChatClose}
-          sx={{
-            '& .MuiDrawer-paper': {
-              width: 350,
-              boxSizing: 'border-box',
-            },
-          }}
-        >
-          <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Typography variant="h6">Messages</Typography>
-            <IconButton onClick={handleChatClose}>
-              <CloseIcon />
-            </IconButton>
-          </Box>
-          <ChatList 
-            onUserSelect={handleUserSelect}
-            selectedUserId={selectedUser?._id}
-          />
-        </Drawer>
-
-        {/* Real-time Chat */}
-        <RealTimeChat
-          open={!!selectedUser}
-          onClose={() => setSelectedUser(null)}
-          selectedUser={selectedUser}
         />
       </Box>
     </Box>

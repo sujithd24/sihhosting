@@ -33,7 +33,7 @@ import {
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, usersAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, usersAPI, mentorBotAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -100,23 +100,55 @@ const StudentDashboard = () => {
       });
       setSuggestedAlumni(alumniResponse.data.users || []);
 
-      // Mock stats for now
+      // Calculate real stats from data
+      const appliedProjects = projectsResponse.data.projects || [];
+      const acceptedProjects = appliedProjects.filter(p => p.status === 'accepted');
+      const completedProjects = appliedProjects.filter(p => p.status === 'completed');
+      
+      // Load user's connections count
+      let connectionsCount = 0;
+      try {
+        const connectionsResponse = await usersAPI.getConnections();
+        connectionsCount = connectionsResponse.data.connections?.length || 0;
+      } catch (error) {
+        console.log('No connections data available');
+      }
+
+      // Load user's mentor questions count
+      let mentorQuestionsCount = 0;
+      try {
+        const questionsResponse = await mentorBotAPI.getUserQuestions();
+        mentorQuestionsCount = questionsResponse.data.questions?.length || 0;
+      } catch (error) {
+        console.log('No mentor questions data available');
+      }
+
+      // Load user's events attended count
+      let eventsAttendedCount = 0;
+      try {
+        const myEventsResponse = await eventsAPI.getMyEvents();
+        eventsAttendedCount = myEventsResponse.data.events?.length || 0;
+      } catch (error) {
+        console.log('No events data available');
+      }
+
       setStats({
-        appliedProjects: projectsResponse.data.projects?.length || 0,
-        acceptedProjects: projectsResponse.data.projects?.filter(p => p.status === 'accepted').length || 0,
-        completedProjects: projectsResponse.data.projects?.filter(p => p.status === 'completed').length || 0,
-        connections: 12, // Mock data
-        mentorQuestions: 8, // Mock data
-        eventsAttended: 5, // Mock data
+        appliedProjects: appliedProjects.length,
+        acceptedProjects: acceptedProjects.length,
+        completedProjects: completedProjects.length,
+        connections: connectionsCount,
+        mentorQuestions: mentorQuestionsCount,
+        eventsAttended: eventsAttendedCount,
       });
 
-      // Mock notifications
-      setNotifications([
-        { id: 1, message: 'Your project application was accepted!', type: 'success', time: '1 hour ago' },
-        { id: 2, message: 'New alumni connection request', type: 'info', time: '3 hours ago' },
-        { id: 3, message: 'MentorBot answered your question', type: 'success', time: '5 hours ago' },
-        { id: 4, message: 'Event reminder: Tech Talk tomorrow', type: 'info', time: '1 day ago' },
-      ]);
+      // Load real notifications
+      try {
+        const notificationsResponse = await usersAPI.getNotifications();
+        setNotifications(notificationsResponse.data.notifications || []);
+      } catch (error) {
+        console.log('No notifications data available');
+        setNotifications([]);
+      }
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -148,6 +180,12 @@ const StudentDashboard = () => {
 
   const handleUserSelect = (user) => {
     setSelectedUser(user);
+  };
+
+  // Find Alumni handler
+  const handleFindAlumni = () => {
+    // Navigate to connect page or open alumni search
+    window.location.href = '/student/connect';
   };
 
   // Handle connect with alumni
@@ -212,7 +250,7 @@ const StudentDashboard = () => {
                 <NotificationsIcon />
               </IconButton>
             </Tooltip>
-            <Button variant="contained" startIcon={<ConnectIcon />}>
+            <Button variant="contained" startIcon={<ConnectIcon />} onClick={handleFindAlumni}>
               Find Alumni
             </Button>
           </Box>

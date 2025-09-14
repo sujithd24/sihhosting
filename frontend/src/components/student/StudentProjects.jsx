@@ -82,10 +82,16 @@ const StudentProjects = () => {
     try {
       setLoading(true);
       const response = await projectsAPI.getProjects({ 
-        status: 'open',
+        status: 'active',
         limit: 50
       });
-      setProjects(response.data.projects || []);
+      // Transform projects to include id field
+      const transformedProjects = (response.data.projects || []).map(project => ({
+        ...project,
+        id: project._id
+      }));
+      
+      setProjects(transformedProjects);
     } catch (error) {
       console.error('Error loading projects:', error);
       showNotification('Failed to load projects', 'error');
@@ -96,36 +102,24 @@ const StudentProjects = () => {
 
   const loadMyApplications = async () => {
     try {
-      // Mock data for now - in real app, this would fetch from API
-      const mockApplications = [
-        {
-          id: '1',
-          projectId: '1',
-          projectTitle: 'E-commerce Website Development',
-          status: 'pending',
-          appliedDate: new Date('2024-01-20'),
-          coverLetter: 'I have 2 years of experience with React and Node.js...',
-        },
-        {
-          id: '2',
-          projectId: '2',
-          projectTitle: 'Mobile App UI/UX Design',
-          status: 'approved',
-          appliedDate: new Date('2024-01-18'),
-          coverLetter: 'I specialize in mobile app design and have a strong portfolio...',
-        },
-        {
-          id: '3',
-          projectId: '3',
-          projectTitle: 'Data Analysis Dashboard',
-          status: 'rejected',
-          appliedDate: new Date('2024-01-15'),
-          coverLetter: 'I have experience with Python and data visualization...',
-        },
-      ];
-      setMyApplications(mockApplications);
+      const response = await projectsAPI.getMyProjectApplications();
+      const applications = response.data.applications || [];
+      
+      const transformedApplications = applications.map(app => ({
+        id: app._id,
+        projectId: app.project._id,
+        projectTitle: app.project.title,
+        status: app.status,
+        appliedDate: new Date(app.createdAt),
+        coverLetter: app.coverLetter || '',
+        project: app.project
+      }));
+      
+      setMyApplications(transformedApplications);
     } catch (error) {
       console.error('Error loading applications:', error);
+      // Fallback to empty array if API fails
+      setMyApplications([]);
     }
   };
 
@@ -204,10 +198,8 @@ const StudentProjects = () => {
 
   const getProjectStatusColor = (status) => {
     switch (status) {
-      case 'open':
+      case 'active':
         return 'success';
-      case 'in_progress':
-        return 'primary';
       case 'completed':
         return 'default';
       case 'cancelled':
@@ -280,9 +272,9 @@ const StudentProjects = () => {
                     label="Status"
                   >
                     <MenuItem value="">All Status</MenuItem>
-                    <MenuItem value="open">Open</MenuItem>
-                    <MenuItem value="in_progress">In Progress</MenuItem>
+                    <MenuItem value="active">Active</MenuItem>
                     <MenuItem value="completed">Completed</MenuItem>
+                    <MenuItem value="cancelled">Cancelled</MenuItem>
                   </Select>
                 </FormControl>
               </Grid>

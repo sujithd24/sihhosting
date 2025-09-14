@@ -125,10 +125,14 @@ const StudentProfile = () => {
   const handleSave = async () => {
     try {
       setLoading(true);
-      // In a real app, this would update the user profile via API
-      await updateUser(profileData);
-      setEditing(false);
-      showNotification('Profile updated successfully', 'success');
+      const result = await updateUser(profileData);
+      
+      if (result.success) {
+        setEditing(false);
+        showNotification('Profile updated successfully', 'success');
+      } else {
+        showNotification(result.error || 'Failed to update profile', 'error');
+      }
     } catch (error) {
       console.error('Error updating profile:', error);
       showNotification('Failed to update profile', 'error');

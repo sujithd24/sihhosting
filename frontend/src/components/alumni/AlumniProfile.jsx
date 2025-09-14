@@ -28,9 +28,10 @@ import {
   Email as EmailIcon,
   Phone as PhoneIcon,
   LocationOn as LocationIcon,
+  Refresh as RefreshIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
-import { usersAPI } from '../../services/api';
+import { authAPI, projectsAPI, podsAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -48,18 +49,64 @@ const AlumniProfile = () => {
   const [saving, setSaving] = useState(false);
   const [profileData, setProfileData] = useState({});
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  const [stats, setStats] = useState({
+    projectsCreated: 0,
+    mentoredStudents: 0,
+    totalPods: 0,
+    yearsExperience: 0
+  });
+  const [statsLoading, setStatsLoading] = useState(false);
 
   // Load profile data
   useEffect(() => {
-    loadProfile();
-  }, []);
+    if (user) {
+      loadProfile();
+      loadStats();
+    }
+  }, [user]);
 
   const loadProfile = async () => {
     try {
       setLoading(true);
+      console.log('Loading profile for user:', user);
       
-      // Use real user data from auth context
-      const realProfile = {
+      // Try to fetch fresh profile data from API
+      try {
+        const response = await authAPI.getProfile();
+        console.log('Profile API response:', response.data);
+        
+        if (response.data.success) {
+          const userData = response.data.user;
+          const realProfile = {
+            firstName: userData.firstName || '',
+            lastName: userData.lastName || '',
+            email: userData.email || '',
+            phone: userData.phone || '',
+            batch: userData.batch || '',
+            company: userData.company || '',
+            position: userData.position || '',
+            skills: userData.skills || [],
+            linkedin: userData.linkedin || '',
+            github: userData.github || '',
+            bio: userData.bio || '',
+            location: userData.location || '',
+            website: userData.website || '',
+            experience: userData.experience || '',
+            education: userData.education || '',
+            achievements: userData.achievements || []
+          };
+          
+          console.log('Setting profile from API:', realProfile);
+          setProfile(realProfile);
+          setProfileData(realProfile);
+          return;
+        }
+      } catch (apiError) {
+        console.log('API call failed, using fallback data:', apiError);
+      }
+      
+      // Fallback to auth context data if API fails
+      const fallbackProfile = {
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
         email: user?.email || '',
@@ -78,13 +125,86 @@ const AlumniProfile = () => {
         achievements: user?.achievements || []
       };
       
-      setProfile(realProfile);
-      setProfileData(realProfile);
+      console.log('Setting fallback profile:', fallbackProfile);
+      setProfile(fallbackProfile);
+      setProfileData(fallbackProfile);
+      
     } catch (error) {
       console.error('Error loading profile:', error);
       showNotification('Failed to load profile', 'error');
+      
+      // Final fallback to auth context data
+      const fallbackProfile = {
+        firstName: user?.firstName || '',
+        lastName: user?.lastName || '',
+        email: user?.email || '',
+        phone: user?.phone || '',
+        batch: user?.batch || '',
+        company: user?.company || '',
+        position: user?.position || '',
+        skills: user?.skills || [],
+        linkedin: user?.linkedin || '',
+        github: user?.github || '',
+        bio: user?.bio || '',
+        location: user?.location || '',
+        website: user?.website || '',
+        experience: user?.experience || '',
+        education: user?.education || '',
+        achievements: user?.achievements || []
+      };
+      
+      setProfile(fallbackProfile);
+      setProfileData(fallbackProfile);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadStats = async () => {
+    try {
+      setStatsLoading(true);
+      console.log('Loading stats for user:', user);
+      
+      // Load projects created by this user
+      const projectsResponse = await projectsAPI.getProjects({ limit: 100 });
+      const userProjects = (projectsResponse.data.projects || []).filter(project => 
+        project.createdBy && project.createdBy._id === user?.id
+      );
+      
+      // Load user's pods
+      const podsResponse = await podsAPI.getUserPods();
+      const userPods = podsResponse.data.pods || [];
+      
+      // Calculate years of experience from batch year
+      const currentYear = new Date().getFullYear();
+      const batchYear = parseInt(profile.batch || user?.batch || currentYear);
+      const yearsExperience = Math.max(0, currentYear - batchYear);
+      
+      // Calculate mentored students (this would come from a separate API in a real app)
+      // For now, we'll estimate based on projects and pods
+      const mentoredStudents = Math.min(userProjects.length * 2, userPods.length * 3);
+      
+      const newStats = {
+        projectsCreated: userProjects.length,
+        mentoredStudents: mentoredStudents,
+        totalPods: userPods.length,
+        yearsExperience: yearsExperience
+      };
+      
+      console.log('Setting stats:', newStats);
+      setStats(newStats);
+      
+    } catch (error) {
+      console.error('Error loading stats:', error);
+      // Set default stats if loading fails
+      setStats({
+        projectsCreated: 0,
+        mentoredStudents: 0,
+        totalPods: 0,
+        yearsExperience: 0
+      });
+    } finally {
+      setStatsLoading(false);
     }
   };
 
@@ -111,7 +231,7 @@ const AlumniProfile = () => {
       setSaving(true);
       
       // Call API to update profile
-      const response = await usersAPI.updateUser(user.id, profileData);
+      const response = await authAPI.updateProfile(profileData);
       
       if (response.data.success) {
         // Update local profile state
@@ -154,49 +274,74 @@ const AlumniProfile = () => {
       <Sidebar open={true} userRole="alumni" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3,  maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)', backgroundColor: '#f5f5f5', minHeight: '100vh' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
             My Profile
           </Typography>
-          {!editing ? (
+          <Box display="flex" gap={1}>
             <Button
-              variant="contained"
-              startIcon={<EditIcon />}
-              onClick={handleEdit}
+              variant="outlined"
+              startIcon={<RefreshIcon />}
+              onClick={() => {
+                loadProfile();
+                loadStats();
+              }}
+              disabled={loading}
             >
-              Edit Profile
+              Refresh
             </Button>
-          ) : (
-            <Box display="flex" gap={1}>
-              <Button
-                variant="outlined"
-                startIcon={<CancelIcon />}
-                onClick={handleCancel}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
+            {!editing ? (
               <Button
                 variant="contained"
-                startIcon={<SaveIcon />}
-                onClick={handleSave}
-                disabled={saving}
+                startIcon={<EditIcon />}
+                onClick={handleEdit}
               >
-                {saving ? 'Saving...' : 'Save Changes'}
+                Edit Profile
               </Button>
-            </Box>
-          )}
+            ) : (
+              <Box display="flex" gap={1}>
+                <Button
+                  variant="outlined"
+                  startIcon={<CancelIcon />}
+                  onClick={handleCancel}
+                  disabled={saving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<SaveIcon />}
+                  onClick={handleSave}
+                  disabled={saving}
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </Box>
+            )}
+          </Box>
         </Box>
 
         {loading && <LinearProgress sx={{ mb: 2 }} />}
+        
+        {!loading && (!profile || Object.keys(profile).length === 0) && (
+          <Box sx={{ textAlign: 'center', py: 4 }}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              No profile data available
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Please try refreshing the page or contact support if the issue persists.
+            </Typography>
+          </Box>
+        )}
 
+        {profile && Object.keys(profile).length > 0 && (
         <Grid container spacing={3}>
           {/* Profile Overview */}
           <Grid item xs={12} md={4}>
-            <Card>
-              <CardContent sx={{ textAlign: 'center' }}>
+            <Card sx={{ boxShadow: 3, borderRadius: 2 }}>
+              <CardContent sx={{ textAlign: 'center', p: 3 }}>
                 <Avatar
                   sx={{ 
                     width: 120, 
@@ -244,41 +389,52 @@ const AlumniProfile = () => {
             </Card>
 
             {/* Quick Stats */}
-            <Card sx={{ mt: 2 }}>
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
-                  Quick Stats
-                </Typography>
+            <Card sx={{ mt: 2, boxShadow: 3, borderRadius: 2 }}>
+              <CardContent sx={{ p: 3 }}>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">
+                    Quick Stats
+                  </Typography>
+                  {statsLoading && <LinearProgress sx={{ width: 100 }} />}
+                </Box>
                 <Box display="flex" justifyContent="space-between" mb={1}>
                   <Typography variant="body2" color="text.secondary">
-                    Experience
+                    Years Experience
                   </Typography>
-                  <Typography variant="body2">
-                    {profile.experience}
+                  <Typography variant="body2" fontWeight="medium">
+                    {stats.yearsExperience} years
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between" mb={1}>
                   <Typography variant="body2" color="text.secondary">
                     Skills
                   </Typography>
-                  <Typography variant="body2">
+                  <Typography variant="body2" fontWeight="medium">
                     {profile.skills?.length || 0}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between" mb={1}>
                   <Typography variant="body2" color="text.secondary">
-                    Mentored Students
+                    Projects Created
                   </Typography>
-                  <Typography variant="body2">
-                    15
+                  <Typography variant="body2" fontWeight="medium">
+                    {stats.projectsCreated}
+                  </Typography>
+                </Box>
+                <Box display="flex" justifyContent="space-between" mb={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Active Pods
+                  </Typography>
+                  <Typography variant="body2" fontWeight="medium">
+                    {stats.totalPods}
                   </Typography>
                 </Box>
                 <Box display="flex" justifyContent="space-between">
                   <Typography variant="body2" color="text.secondary">
-                    Projects Created
+                    Mentored Students
                   </Typography>
-                  <Typography variant="body2">
-                    8
+                  <Typography variant="body2" fontWeight="medium">
+                    {stats.mentoredStudents}
                   </Typography>
                 </Box>
               </CardContent>
@@ -287,8 +443,8 @@ const AlumniProfile = () => {
 
           {/* Profile Details */}
           <Grid item xs={12} md={8}>
-            <Card>
-              <CardContent>
+            <Card sx={{ boxShadow: 3, borderRadius: 2 }}>
+              <CardContent sx={{ p: 3 }}>
                 <Typography variant="h6" gutterBottom>
                   Personal Information
                 </Typography>
@@ -300,6 +456,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.firstName : profile.firstName}
                       onChange={(e) => handleChange('firstName', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                   <Grid item xs={12} sm={6}>
@@ -309,6 +467,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.lastName : profile.lastName}
                       onChange={(e) => handleChange('lastName', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                   <Grid item xs={12} sm={6}>
@@ -318,6 +478,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.email : profile.email}
                       onChange={(e) => handleChange('email', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <EmailIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -330,6 +492,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.phone : profile.phone}
                       onChange={(e) => handleChange('phone', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <PhoneIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -342,6 +506,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.location : profile.location}
                       onChange={(e) => handleChange('location', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <LocationIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -354,6 +520,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.website : profile.website}
                       onChange={(e) => handleChange('website', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                 </Grid>
@@ -371,6 +539,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.company : profile.company}
                       onChange={(e) => handleChange('company', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <WorkIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -383,6 +553,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.position : profile.position}
                       onChange={(e) => handleChange('position', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                   <Grid item xs={12} sm={6}>
@@ -392,6 +564,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.batch : profile.batch}
                       onChange={(e) => handleChange('batch', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <SchoolIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -404,6 +578,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.experience : profile.experience}
                       onChange={(e) => handleChange('experience', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                   <Grid item xs={12}>
@@ -413,6 +589,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.education : profile.education}
                       onChange={(e) => handleChange('education', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                     />
                   </Grid>
                 </Grid>
@@ -429,6 +607,8 @@ const AlumniProfile = () => {
                   onChange={(e) => handleSkillsChange(e.target.value)}
                   disabled={!editing}
                   placeholder="React, Node.js, MongoDB, JavaScript"
+                  variant="outlined"
+                  sx={{ mb: 2 }}
                 />
                 {!editing && profile.skills && (
                   <Box display="flex" flexWrap="wrap" gap={1} mt={2}>
@@ -451,6 +631,8 @@ const AlumniProfile = () => {
                   onChange={(e) => handleChange('bio', e.target.value)}
                   disabled={!editing}
                   placeholder="Tell us about yourself, your experience, and what you can offer to students..."
+                  variant="outlined"
+                  sx={{ mb: 2 }}
                 />
 
                 <Divider sx={{ my: 3 }} />
@@ -466,6 +648,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.linkedin : profile.linkedin}
                       onChange={(e) => handleChange('linkedin', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <LinkedInIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -478,6 +662,8 @@ const AlumniProfile = () => {
                       value={editing ? profileData.github : profile.github}
                       onChange={(e) => handleChange('github', e.target.value)}
                       disabled={!editing}
+                      variant="outlined"
+                      sx={{ mb: 2 }}
                       InputProps={{
                         startAdornment: <GitHubIcon sx={{ mr: 1, color: 'text.secondary' }} />
                       }}
@@ -488,6 +674,7 @@ const AlumniProfile = () => {
             </Card>
           </Grid>
         </Grid>
+        )}
 
         {/* Notification Snackbar */}
         <NotificationSnackbar

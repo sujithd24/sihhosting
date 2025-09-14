@@ -198,6 +198,41 @@ mongoose.connect(MONGODB_URI, {
       console.log('Sample projects created');
     }
 
+    // Create sample project applications
+    const existingApplications = await ProjectApplication.countDocuments();
+    if (existingApplications === 0) {
+      const studentUsers = await User.find({ role: 'student' });
+      const projects = await Project.find({ status: 'active' });
+      
+      if (studentUsers.length > 0 && projects.length > 0) {
+        const sampleApplications = [
+          {
+            project: projects[0]._id,
+            student: studentUsers[0]._id,
+            coverLetter: 'I am very interested in this e-commerce project. I have 2 years of experience with React and Node.js, and I have worked on similar projects before.',
+            status: 'approved'
+          },
+          {
+            project: projects[1]._id,
+            student: studentUsers[0]._id,
+            coverLetter: 'I have experience with React Native and mobile app development. I would love to work on this campus events app.',
+            status: 'pending'
+          },
+          {
+            project: projects[2]._id,
+            student: studentUsers[0]._id,
+            coverLetter: 'I have strong Python skills and experience with data visualization. I am excited about this analytics dashboard project.',
+            status: 'rejected'
+          }
+        ];
+
+        for (const appData of sampleApplications) {
+          await ProjectApplication.create(appData);
+        }
+      }
+      console.log('Sample applications created');
+    }
+
     // Create sample events
     const existingEvents = await Event.countDocuments();
     if (existingEvents === 0) {
@@ -238,6 +273,66 @@ mongoose.connect(MONGODB_URI, {
         await Event.create(eventData);
       }
       console.log('Sample events created');
+    }
+
+    // Create default badges
+    const existingBadges = await Badge.countDocuments();
+    if (existingBadges === 0) {
+      const defaultBadges = [
+        {
+          name: 'Profile Master',
+          description: 'Complete your profile with all information',
+          icon: 'profile',
+          rarity: 'common',
+          credits: 50,
+          requirements: { profileComplete: true }
+        },
+        {
+          name: 'Project Creator',
+          description: 'Create your first project',
+          icon: 'project',
+          rarity: 'uncommon',
+          credits: 100,
+          requirements: { projectsCreated: 1 }
+        },
+        {
+          name: 'Project Master',
+          description: 'Create 5 or more projects',
+          icon: 'project',
+          rarity: 'rare',
+          credits: 200,
+          requirements: { projectsCreated: 5 }
+        },
+        {
+          name: 'Pod Leader',
+          description: 'Create your first skill exchange pod',
+          icon: 'pod',
+          rarity: 'uncommon',
+          credits: 75,
+          requirements: { podsCreated: 1 }
+        },
+        {
+          name: 'Social Butterfly',
+          description: 'Join 3 or more pods',
+          icon: 'pod',
+          rarity: 'common',
+          credits: 90,
+          requirements: { podsJoined: 3 }
+        },
+        {
+          name: 'Mentor Ready',
+          description: 'Have a complete profile and be active in the community',
+          icon: 'mentor',
+          rarity: 'epic',
+          credits: 300,
+          requirements: { profileComplete: true, activeInCommunity: true }
+        }
+      ];
+
+      for (const badgeData of defaultBadges) {
+        await Badge.create(badgeData);
+      }
+      console.log('Default badges created');
     }
 
     // Create sample pods (skill exchange groups)
@@ -289,6 +384,53 @@ mongoose.connect(MONGODB_URI, {
   console.error('MongoDB connection failed:', err);
   process.exit(1); // Exit if MongoDB connection fails
 });
+
+// Connection Request Schema
+const ConnectionRequestSchema = new mongoose.Schema({
+  requester: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  target: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+  message: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+// Connection Schema
+const ConnectionSchema = new mongoose.Schema({
+  user1: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  user2: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  status: { type: String, enum: ['connected', 'blocked'], default: 'connected' },
+  createdAt: { type: Date, default: Date.now }
+});
+
+// Notification Schema
+const NotificationSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  type: { type: String, required: true },
+  title: { type: String, required: true },
+  message: { type: String, required: true },
+  data: { type: mongoose.Schema.Types.Mixed, default: {} },
+  read: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now }
+});
+
+// Mentor Question Schema
+const MentorQuestionSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  question: { type: String, required: true },
+  answer: { type: String, default: '' },
+  confidence: { type: Number, default: 0 },
+  needsEscalation: { type: Boolean, default: false },
+  escalatedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  status: { type: String, enum: ['pending', 'answered', 'escalated'], default: 'pending' },
+  createdAt: { type: Date, default: Date.now }
+});
+
+// Create models
+const ConnectionRequest = mongoose.model('ConnectionRequest', ConnectionRequestSchema);
+const Connection = mongoose.model('Connection', ConnectionSchema);
+const Notification = mongoose.model('Notification', NotificationSchema);
+const MentorQuestion = mongoose.model('MentorQuestion', MentorQuestionSchema);
 
 // User Schema
 const userSchema = new mongoose.Schema({
@@ -432,6 +574,237 @@ const podSchema = new mongoose.Schema({
 
 const Pod = mongoose.model('Pod', podSchema);
 
+// Credits Schema
+const creditsSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  totalCredits: { type: Number, default: 0 },
+  availableCredits: { type: Number, default: 0 },
+  redeemedCredits: { type: Number, default: 0 },
+  level: { type: Number, default: 1 },
+  lastUpdated: { type: Date, default: Date.now }
+}, { timestamps: true });
+
+const Credits = mongoose.model('Credits', creditsSchema);
+
+// Badges Schema
+const badgeSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  description: { type: String, required: true },
+  icon: { type: String, required: true },
+  rarity: { type: String, enum: ['common', 'uncommon', 'rare', 'epic', 'legendary'], default: 'common' },
+  credits: { type: Number, default: 0 },
+  requirements: { type: Object, default: {} }, // Store requirements for earning the badge
+  isActive: { type: Boolean, default: true }
+}, { timestamps: true });
+
+const Badge = mongoose.model('Badge', badgeSchema);
+
+// User Badges Schema (junction table for user-badge relationships)
+const userBadgeSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  badge: { type: mongoose.Schema.Types.ObjectId, ref: 'Badge', required: true },
+  earnedDate: { type: Date, default: Date.now },
+  isActive: { type: Boolean, default: true }
+}, { timestamps: true });
+
+userBadgeSchema.index({ user: 1, badge: 1 }, { unique: true });
+const UserBadge = mongoose.model('UserBadge', userBadgeSchema);
+
+// Credit Transactions Schema
+const creditTransactionSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  type: { type: String, enum: ['earned', 'redeemed', 'awarded', 'penalty'], required: true },
+  amount: { type: Number, required: true },
+  description: { type: String, required: true },
+  category: { type: String, enum: ['profile', 'project', 'pod', 'event', 'mentoring', 'redemption', 'award'], required: true },
+  source: { type: String }, // e.g., 'project_creation', 'profile_completion'
+  sourceId: { type: mongoose.Schema.Types.ObjectId }, // ID of the source (project, pod, etc.)
+  isProcessed: { type: Boolean, default: true }
+}, { timestamps: true });
+
+const CreditTransaction = mongoose.model('CreditTransaction', creditTransactionSchema);
+
+// Event Registration Schema
+const eventRegistrationSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true },
+  registeredAt: { type: Date, default: Date.now },
+  status: { type: String, enum: ['registered', 'cancelled'], default: 'registered' }
+}, { timestamps: true });
+
+// Ensure one registration per user per event
+eventRegistrationSchema.index({ user: 1, event: 1 }, { unique: true });
+const EventRegistration = mongoose.model('EventRegistration', eventRegistrationSchema);
+
+// Credits Service Functions
+const CreditsService = {
+  // Initialize credits for a new user
+  async initializeUserCredits(userId) {
+    try {
+      const existingCredits = await Credits.findOne({ user: userId });
+      if (!existingCredits) {
+        await Credits.create({
+          user: userId,
+          totalCredits: 0,
+          availableCredits: 0,
+          redeemedCredits: 0,
+          level: 1
+        });
+      }
+    } catch (error) {
+      console.error('Error initializing user credits:', error);
+    }
+  },
+
+  // Award credits to a user
+  async awardCredits(userId, amount, description, category, source = null, sourceId = null) {
+    try {
+      // Initialize credits if they don't exist
+      await this.initializeUserCredits(userId);
+
+      // Create transaction record
+      const transaction = await CreditTransaction.create({
+        user: userId,
+        type: 'earned',
+        amount: amount,
+        description: description,
+        category: category,
+        source: source,
+        sourceId: sourceId
+      });
+
+      // Update user's credits
+      await Credits.findOneAndUpdate(
+        { user: userId },
+        {
+          $inc: {
+            totalCredits: amount,
+            availableCredits: amount
+          },
+          $set: { lastUpdated: new Date() }
+        },
+        { upsert: true }
+      );
+
+      // Check for badge eligibility
+      await this.checkBadgeEligibility(userId);
+
+      return transaction;
+    } catch (error) {
+      console.error('Error awarding credits:', error);
+      throw error;
+    }
+  },
+
+  // Check if user is eligible for any badges
+  async checkBadgeEligibility(userId) {
+    try {
+      const user = await User.findById(userId);
+      if (!user) return;
+
+      const userCredits = await Credits.findOne({ user: userId });
+      const projectsCreated = await Project.countDocuments({ createdBy: userId });
+      const podsCreated = await Pod.countDocuments({ createdBy: userId });
+      const podsJoined = await Pod.countDocuments({ members: userId });
+
+      // Get all available badges
+      const badges = await Badge.find({ isActive: true });
+
+      for (const badge of badges) {
+        const hasBadge = await UserBadge.findOne({ user: userId, badge: badge._id });
+        if (hasBadge) continue;
+
+        let isEligible = false;
+
+        switch (badge.name) {
+          case 'Profile Master':
+            isEligible = !!(user.skills?.length > 0 && user.bio && user.linkedin && user.github);
+            break;
+          case 'Project Creator':
+            isEligible = projectsCreated > 0;
+            break;
+          case 'Project Master':
+            isEligible = projectsCreated >= 5;
+            break;
+          case 'Pod Leader':
+            isEligible = podsCreated > 0;
+            break;
+          case 'Social Butterfly':
+            isEligible = podsJoined >= 3;
+            break;
+          case 'Mentor Ready':
+            isEligible = !!(user.skills?.length > 0 && user.bio && (projectsCreated > 0 || podsJoined > 0));
+            break;
+        }
+
+        if (isEligible) {
+          await UserBadge.create({
+            user: userId,
+            badge: badge._id,
+            earnedDate: new Date()
+          });
+
+          // Award badge credits
+          if (badge.credits > 0) {
+            await this.awardCredits(
+              userId,
+              badge.credits,
+              `Badge earned: ${badge.name}`,
+              'award',
+              'badge_earned',
+              badge._id
+            );
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error checking badge eligibility:', error);
+    }
+  },
+
+  // Recalculate user credits based on current activity
+  async recalculateUserCredits(userId) {
+    try {
+      const user = await User.findById(userId);
+      if (!user) return;
+
+      let totalCredits = 0;
+
+      // Profile completion credits
+      if (user.skills && user.skills.length > 0) totalCredits += 50;
+      if (user.bio) totalCredits += 25;
+      if (user.linkedin) totalCredits += 25;
+      if (user.github) totalCredits += 25;
+
+      // Project credits
+      const projectsCreated = await Project.countDocuments({ createdBy: userId });
+      totalCredits += projectsCreated * 100;
+
+      // Pod credits
+      const podsCreated = await Pod.countDocuments({ createdBy: userId });
+      const podsJoined = await Pod.countDocuments({ members: userId });
+      totalCredits += podsCreated * 75;
+      totalCredits += podsJoined * 30;
+
+      // Update credits
+      await Credits.findOneAndUpdate(
+        { user: userId },
+        {
+          totalCredits: totalCredits,
+          availableCredits: totalCredits,
+          lastUpdated: new Date()
+        },
+        { upsert: true }
+      );
+
+      // Check badges
+      await this.checkBadgeEligibility(userId);
+    } catch (error) {
+      console.error('Error recalculating user credits:', error);
+    }
+  }
+};
+
 // Analytics Data Schema
 const analyticsDataSchema = new mongoose.Schema({
   type: { type: String, required: true, enum: ['placement_trend', 'monthly_activity', 'company_distribution'] },
@@ -449,9 +822,12 @@ const chatSchema = new mongoose.Schema({
   participants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }],
   messages: [{
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    content: { type: String, required: true },
+    content: { type: mongoose.Schema.Types.Mixed, required: true }, // Can be string or encrypted object
+    originalContent: { type: String }, // Store original content for email notifications
+    isEncrypted: { type: Boolean, default: false },
     timestamp: { type: Date, default: Date.now },
-    readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
+    readBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    type: { type: String, enum: ['text', 'image', 'file'], default: 'text' }
   }],
   lastMessage: {
     content: String,
@@ -463,6 +839,30 @@ const chatSchema = new mongoose.Schema({
 });
 
 const Chat = mongoose.model('Chat', chatSchema);
+
+// Pinned Chat Schema
+const pinnedChatSchema = new mongoose.Schema({
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  chat: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat', required: true },
+  pinnedAt: { type: Date, default: Date.now }
+}, {
+  unique: true,
+  index: { user: 1, chat: 1 }
+});
+
+const PinnedChat = mongoose.model('PinnedChat', pinnedChatSchema);
+
+// Blocked User Schema
+const blockedUserSchema = new mongoose.Schema({
+  blocker: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  blocked: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  blockedAt: { type: Date, default: Date.now }
+}, {
+  unique: true,
+  index: { blocker: 1, blocked: 1 }
+});
+
+const BlockedUser = mongoose.model('BlockedUser', blockedUserSchema);
 
 // Middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
@@ -824,6 +1224,48 @@ app.patch('/api/users/:id/toggle-status', authenticateToken, async (req, res) =>
   }
 });
 
+// Get current user profile
+app.get('/api/auth/profile', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    const user = await User.findById(userId).select('-password');
+    
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        company: user.company,
+        position: user.position,
+        batch: user.batch,
+        skills: user.skills,
+        linkedin: user.linkedin,
+        github: user.github,
+        phone: user.phone,
+        bio: user.bio,
+        location: user.location,
+        major: user.major,
+        gpa: user.gpa,
+        interests: user.interests,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      }
+    });
+  } catch (error) {
+    console.error('Get profile error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Update user profile (for current user)
 app.put('/api/auth/profile', authenticateToken, async (req, res) => {
   try {
@@ -839,6 +1281,9 @@ app.put('/api/auth/profile', authenticateToken, async (req, res) => {
     // Add updatedAt timestamp
     updateData.updatedAt = new Date();
 
+    // Get old user data for comparison
+    const oldUser = await User.findById(userId).select('-password');
+
     const user = await User.findByIdAndUpdate(
       userId, 
       updateData, 
@@ -847,6 +1292,47 @@ app.put('/api/auth/profile', authenticateToken, async (req, res) => {
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Check for profile completion credits
+    if (user.skills && user.skills.length > 0 && (!oldUser.skills || oldUser.skills.length === 0)) {
+      await CreditsService.awardCredits(
+        userId,
+        50,
+        'Profile completion: Skills added',
+        'profile',
+        'profile_skills'
+      );
+    }
+
+    if (user.bio && !oldUser.bio) {
+      await CreditsService.awardCredits(
+        userId,
+        25,
+        'Profile completion: Bio added',
+        'profile',
+        'profile_bio'
+      );
+    }
+
+    if (user.linkedin && !oldUser.linkedin) {
+      await CreditsService.awardCredits(
+        userId,
+        25,
+        'Profile completion: LinkedIn added',
+        'profile',
+        'profile_linkedin'
+      );
+    }
+
+    if (user.github && !oldUser.github) {
+      await CreditsService.awardCredits(
+        userId,
+        25,
+        'Profile completion: GitHub added',
+        'profile',
+        'profile_github'
+      );
     }
 
     res.json({
@@ -883,6 +1369,7 @@ app.put('/api/auth/profile', authenticateToken, async (req, res) => {
 app.get('/api/events', authenticateToken, async (req, res) => {
   try {
     const { search, status, limit = 10, page = 1 } = req.query;
+    const userId = req.user.id;
     
     let query = {};
     
@@ -902,9 +1389,50 @@ app.get('/api/events', authenticateToken, async (req, res) => {
       .limit(parseInt(limit));
     const total = await Event.countDocuments(query);
 
+    // Get all user's registered events for same-day conflict checking
+    const userRegistrations = await EventRegistration.find({
+      user: userId,
+      status: 'registered'
+    }).populate('event');
+
+    // Add registration counts and user registration status to each event
+    const eventsWithRegistrationInfo = await Promise.all(
+      events.map(async (event) => {
+        const registrationCount = await EventRegistration.countDocuments({ 
+          event: event._id, 
+          status: 'registered' 
+        });
+        
+        const userRegistration = await EventRegistration.findOne({ 
+          user: userId, 
+          event: event._id,
+          status: 'registered'
+        });
+
+        // Check for same-day conflicts
+        const eventDate = new Date(event.date);
+        const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+        const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
+
+        const sameDayConflict = userRegistrations.find(registration => {
+          const registeredEventDate = new Date(registration.event.date);
+          return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
+        });
+
+        return {
+          ...event.toObject(),
+          currentParticipants: registrationCount,
+          isRegistered: !!userRegistration,
+          isFull: registrationCount >= event.maxParticipants,
+          hasSameDayConflict: !!sameDayConflict && !userRegistration,
+          conflictingEvent: sameDayConflict ? sameDayConflict.event.title : null
+        };
+      })
+    );
+
     res.json({
       success: true,
-      events,
+      events: eventsWithRegistrationInfo,
       total,
       page: parseInt(page),
       pages: Math.ceil(total / limit)
@@ -920,12 +1448,22 @@ app.get('/api/credits', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     
-    // For now, return basic credits structure
-    // In a real app, you'd have a Credits collection
+    // Initialize credits if they don't exist
+    await CreditsService.initializeUserCredits(userId);
+    
+    // Get user's credits from database
+    const userCredits = await Credits.findOne({ user: userId });
+    
+    if (!userCredits) {
+      return res.status(404).json({ message: 'Credits not found' });
+    }
+    
     res.json({
       success: true,
-      credits: 0,
-      totalCredits: 0
+      credits: userCredits.availableCredits,
+      totalCredits: userCredits.totalCredits,
+      redeemedCredits: userCredits.redeemedCredits,
+      level: userCredits.level
     });
   } catch (error) {
     console.error('Get credits error:', error);
@@ -937,11 +1475,32 @@ app.get('/api/credits/badges', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     
-    // For now, return empty badges array
-    // In a real app, you'd have a Badges collection
+    // Get all badges from database
+    const allBadges = await Badge.find({ isActive: true });
+    
+    // Get user's earned badges
+    const userBadges = await UserBadge.find({ user: userId }).populate('badge');
+    
+    // Create a map of earned badges for quick lookup
+    const earnedBadgeIds = new Set(userBadges.map(ub => ub.badge._id.toString()));
+    
+    // Transform badges to include earned status
+    const badgesWithStatus = allBadges.map(badge => ({
+      _id: badge._id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      rarity: badge.rarity,
+      credits: badge.credits,
+      earned: earnedBadgeIds.has(badge._id.toString()),
+      earnedDate: earnedBadgeIds.has(badge._id.toString()) 
+        ? userBadges.find(ub => ub.badge._id.toString() === badge._id.toString())?.earnedDate 
+        : null
+    }));
+    
     res.json({
       success: true,
-      badges: []
+      badges: badgesWithStatus
     });
   } catch (error) {
     console.error('Get badges error:', error);
@@ -953,11 +1512,14 @@ app.get('/api/credits/transactions', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     
-    // For now, return empty transactions array
-    // In a real app, you'd have a Transactions collection
+    // Get user's credit transactions from database
+    const transactions = await CreditTransaction.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(50); // Limit to last 50 transactions
+    
     res.json({
       success: true,
-      transactions: []
+      transactions: transactions
     });
   } catch (error) {
     console.error('Get transactions error:', error);
@@ -970,10 +1532,17 @@ app.get('/api/events/my-events', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
     
-    // Find events where the user is registered
-    const events = await Event.find({
-      participants: userId
-    }).sort({ date: 1 });
+    // Find user's registered events using EventRegistration model
+    const registrations = await EventRegistration.find({
+      user: userId,
+      status: 'registered'
+    }).populate('event').sort({ registeredAt: -1 });
+
+    const events = registrations.map(registration => ({
+      ...registration.event.toObject(),
+      registeredAt: registration.registeredAt,
+      registrationId: registration._id
+    }));
 
     res.json({
       success: true,
@@ -1044,32 +1613,130 @@ app.delete('/api/events/:id', authenticateToken, async (req, res) => {
 app.post('/api/events/:id/register', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user.id;
+    
+    console.log('=== EVENT REGISTRATION ATTEMPT ===');
+    console.log('Event ID:', id);
+    console.log('User ID:', userId);
+    console.log('Event ID is valid ObjectId:', mongoose.Types.ObjectId.isValid(id));
     
     if (!mongoose.Types.ObjectId.isValid(id)) {
+      console.log('ERROR: Invalid event ID');
       return res.status(400).json({ message: 'Invalid event ID' });
     }
 
     const event = await Event.findById(id);
     if (!event) {
+      console.log('ERROR: Event not found');
       return res.status(404).json({ message: 'Event not found' });
     }
 
+    console.log('Event found:', event.title, 'Date:', event.date, 'Max participants:', event.maxParticipants);
+
+    // Check if user is already registered for this specific event
+    const existingRegistration = await EventRegistration.findOne({ 
+      user: userId, 
+      event: id
+    });
+
+    console.log('Existing registration check:', existingRegistration);
+
+    if (existingRegistration && existingRegistration.status === 'registered') {
+      console.log('ERROR: User already registered for this event');
+      return res.status(400).json({ message: 'You are already registered for this event' });
+    }
+
+    // Check if user is already registered for any event on the same day
+    const eventDate = new Date(event.date);
+    const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+    const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
+
+    // Find all user's registered events (excluding the current event)
+    const userRegistrations = await EventRegistration.find({
+      user: userId,
+      status: 'registered',
+      event: { $ne: id }
+    }).populate('event');
+
+    // Check if any of the registered events are on the same day
+    const sameDayRegistration = userRegistrations.find(registration => {
+      const registeredEventDate = new Date(registration.event.date);
+      return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
+    });
+
+    if (sameDayRegistration) {
+      const conflictingEvent = sameDayRegistration.event;
+      console.log('ERROR: Same day conflict with event:', conflictingEvent.title);
+      return res.status(400).json({ 
+        message: `You are already registered for "${conflictingEvent.title}" on the same day. You can only register for one event per day.` 
+      });
+    }
+
     // Check if event is full
-    if (event.participants >= event.maxParticipants) {
+    const currentRegistrations = await EventRegistration.countDocuments({ 
+      event: id, 
+      status: 'registered' 
+    });
+
+    console.log('Current registrations:', currentRegistrations, 'Max participants:', event.maxParticipants);
+
+    if (currentRegistrations >= event.maxParticipants) {
+      console.log('ERROR: Event is full');
       return res.status(400).json({ message: 'Event is full' });
     }
 
-    // Check if user is already registered (in a real app, you'd have a separate registrations collection)
-    // For now, we'll just increment the participant count
-    event.participants += 1;
-    await event.save();
+    // Create or update registration
+    console.log('Creating/updating registration for user:', userId, 'event:', id);
+    
+    let registration;
+    if (existingRegistration) {
+      // Update existing registration to registered status
+      existingRegistration.status = 'registered';
+      existingRegistration.registeredAt = new Date();
+      registration = await existingRegistration.save();
+      console.log('Registration updated successfully:', registration._id);
+    } else {
+      // Create new registration
+      registration = await EventRegistration.create({
+        user: userId,
+        event: id,
+        status: 'registered'
+      });
+      console.log('Registration created successfully:', registration._id);
+    }
 
+    // Award credits for event registration
+    try {
+      await CreditsService.awardCredits(
+        userId,
+        25,
+        `Event registration: ${event.title}`,
+        'event',
+        'event_registration',
+        event._id
+      );
+      console.log('Credits awarded successfully');
+    } catch (creditError) {
+      console.error('Error awarding credits:', creditError);
+      // Don't fail the registration if credits fail
+    }
+
+    console.log('SUCCESS: Registration completed');
     res.json({
       success: true,
       message: 'Successfully registered for event',
-      event
+      registration
     });
   } catch (error) {
+    console.error('=== REGISTRATION ERROR ===');
+    console.error('Error code:', error.code);
+    console.error('Error message:', error.message);
+    console.error('Full error:', error);
+    
+    if (error.code === 11000) {
+      console.log('Duplicate key error - user already registered');
+      return res.status(400).json({ message: 'You are already registered for this event' });
+    }
     console.error('Register for event error:', error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -1078,6 +1745,7 @@ app.post('/api/events/:id/register', authenticateToken, async (req, res) => {
 app.post('/api/events/:id/unregister', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
+    const userId = req.user.id;
     
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ message: 'Invalid event ID' });
@@ -1088,19 +1756,55 @@ app.post('/api/events/:id/unregister', authenticateToken, async (req, res) => {
       return res.status(404).json({ message: 'Event not found' });
     }
 
-    // Decrement participant count
-    if (event.participants > 0) {
-      event.participants -= 1;
-      await event.save();
+    // Find user's registration
+    const registration = await EventRegistration.findOne({ 
+      user: userId, 
+      event: id,
+      status: 'registered'
+    });
+
+    if (!registration) {
+      return res.status(400).json({ message: 'You are not registered for this event' });
     }
+
+    // Update registration status to cancelled
+    registration.status = 'cancelled';
+    await registration.save();
 
     res.json({
       success: true,
       message: 'Successfully unregistered from event',
-      event
+      registration
     });
   } catch (error) {
     console.error('Unregister from event error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Check if user is registered for an event
+app.get('/api/events/:id/registration-status', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid event ID' });
+    }
+
+    const registration = await EventRegistration.findOne({ 
+      user: userId, 
+      event: id,
+      status: 'registered'
+    });
+
+    res.json({
+      success: true,
+      isRegistered: !!registration,
+      registration: registration || null
+    });
+  } catch (error) {
+    console.error('Check registration status error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1432,8 +2136,18 @@ app.post('/api/projects', authenticateToken, async (req, res) => {
     const project = await Project.create(projectData);
     await project.populate('createdBy', 'firstName lastName email');
 
-      res.status(201).json({
-        success: true,
+    // Award credits for project creation
+    await CreditsService.awardCredits(
+      req.user.id,
+      100,
+      `Project created: ${project.title}`,
+      'project',
+      'project_creation',
+      project._id
+    );
+
+    res.status(201).json({
+      success: true,
       project
     });
   } catch (error) {
@@ -1543,6 +2257,29 @@ app.get('/api/projects/:id/applications', authenticateToken, async (req, res) =>
 
     const applications = await ProjectApplication.find({ project: id })
       .populate('student', 'firstName lastName email skills');
+
+    res.json({
+      success: true,
+      applications
+    });
+  } catch (error) {
+    console.error('Get project applications error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get all project applications for alumni
+app.get('/api/projects/applications', authenticateToken, async (req, res) => {
+  try {
+    // Get all projects created by the current user
+    const userProjects = await Project.find({ createdBy: req.user.id }).select('_id');
+    const projectIds = userProjects.map(p => p._id);
+
+    // Get applications for those projects
+    const applications = await ProjectApplication.find({ project: { $in: projectIds } })
+      .populate('student', 'firstName lastName email skills')
+      .populate('project', 'title')
+      .sort({ createdAt: -1 });
 
     res.json({
       success: true,
@@ -1781,6 +2518,398 @@ app.patch('/api/freelancers/:id/status', authenticateToken, async (req, res) => 
   }
 });
 
+// Get current user's freelancer profile
+app.get('/api/freelancers/profile', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const freelancer = await FreelancerProfile.findOne({ user: userId })
+      .populate('user', 'firstName lastName email company position');
+
+    if (!freelancer) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'Freelancer profile not found' 
+      });
+    }
+
+    res.json({
+      success: true,
+      freelancer
+    });
+  } catch (error) {
+    console.error('Get freelancer profile error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get current user's freelance projects
+app.get('/api/freelancers/projects', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // For now, return empty array since we don't have a projects collection
+    // In a real app, you would query a FreelanceProject collection
+    res.json({
+      success: true,
+      projects: []
+    });
+  } catch (error) {
+    console.error('Get freelance projects error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get current user's inquiries
+app.get('/api/freelancers/inquiries', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // For now, return empty array since we don't have an inquiries collection
+    // In a real app, you would query an Inquiry collection
+    res.json({
+      success: true,
+      inquiries: []
+    });
+  } catch (error) {
+    console.error('Get inquiries error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Connection requests
+app.post('/api/users/:userId/connect', authenticateToken, async (req, res) => {
+  try {
+    const requesterId = req.user.id;
+    const targetUserId = req.params.userId;
+
+    if (requesterId === targetUserId) {
+      return res.status(400).json({ message: 'Cannot connect to yourself' });
+    }
+
+    // Check if connection request already exists
+    const existingRequest = await ConnectionRequest.findOne({
+      $or: [
+        { requester: requesterId, target: targetUserId },
+        { requester: targetUserId, target: requesterId }
+      ]
+    });
+
+    if (existingRequest) {
+      return res.status(400).json({ message: 'Connection request already exists' });
+    }
+
+    // Create new connection request
+    const connectionRequest = new ConnectionRequest({
+      requester: requesterId,
+      target: targetUserId,
+      status: 'pending',
+      message: req.body.message || ''
+    });
+
+    await connectionRequest.save();
+
+    // Send notification to target user
+    const notification = new Notification({
+      user: targetUserId,
+      type: 'connection_request',
+      title: 'New Connection Request',
+      message: `You have a new connection request from ${req.user.email}`,
+      data: { connectionRequestId: connectionRequest._id, requesterId }
+    });
+
+    await notification.save();
+
+    res.json({ success: true, message: 'Connection request sent' });
+  } catch (error) {
+    console.error('Send connection request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Accept connection request
+app.post('/api/users/:userId/accept-connection', authenticateToken, async (req, res) => {
+  try {
+    const accepterId = req.user.id;
+    const requesterId = req.params.userId;
+
+    // Find and update connection request
+    const connectionRequest = await ConnectionRequest.findOneAndUpdate(
+      { requester: requesterId, target: accepterId, status: 'pending' },
+      { status: 'accepted' },
+      { new: true }
+    );
+
+    if (!connectionRequest) {
+      return res.status(404).json({ message: 'Connection request not found' });
+    }
+
+    // Create mutual connection
+    const connection1 = new Connection({
+      user1: requesterId,
+      user2: accepterId,
+      status: 'connected'
+    });
+
+    const connection2 = new Connection({
+      user1: accepterId,
+      user2: requesterId,
+      status: 'connected'
+    });
+
+    await Promise.all([connection1.save(), connection2.save()]);
+
+    // Send notification to requester
+    const notification = new Notification({
+      user: requesterId,
+      type: 'connection_accepted',
+      title: 'Connection Request Accepted',
+      message: `Your connection request to ${req.user.email} has been accepted`,
+      data: { connectionId: connection1._id }
+    });
+
+    await notification.save();
+
+    res.json({ success: true, message: 'Connection accepted' });
+  } catch (error) {
+    console.error('Accept connection error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Reject connection request
+app.post('/api/users/:userId/reject-connection', authenticateToken, async (req, res) => {
+  try {
+    const rejecterId = req.user.id;
+    const requesterId = req.params.userId;
+
+    // Find and update connection request
+    const connectionRequest = await ConnectionRequest.findOneAndUpdate(
+      { requester: requesterId, target: rejecterId, status: 'pending' },
+      { status: 'rejected' },
+      { new: true }
+    );
+
+    if (!connectionRequest) {
+      return res.status(404).json({ message: 'Connection request not found' });
+    }
+
+    // Send notification to requester
+    const notification = new Notification({
+      user: requesterId,
+      type: 'connection_rejected',
+      title: 'Connection Request Rejected',
+      message: `Your connection request to ${req.user.email} has been rejected`,
+      data: { connectionRequestId: connectionRequest._id }
+    });
+
+    await notification.save();
+
+    res.json({ success: true, message: 'Connection rejected' });
+  } catch (error) {
+    console.error('Reject connection error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get user's connections
+app.get('/api/users/connections', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const connections = await Connection.find({
+      $or: [{ user1: userId }, { user2: userId }],
+      status: 'connected'
+    }).populate('user1 user2', 'firstName lastName email');
+
+    res.json({ success: true, connections });
+  } catch (error) {
+    console.error('Get connections error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get user's notifications
+app.get('/api/users/notifications', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const notifications = await Notification.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.json({ success: true, notifications });
+  } catch (error) {
+    console.error('Get notifications error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Mark notification as read
+app.put('/api/users/notifications/:notificationId/read', authenticateToken, async (req, res) => {
+  try {
+    const notificationId = req.params.notificationId;
+    const userId = req.user.id;
+
+    const notification = await Notification.findOneAndUpdate(
+      { _id: notificationId, user: userId },
+      { read: true },
+      { new: true }
+    );
+
+    if (!notification) {
+      return res.status(404).json({ message: 'Notification not found' });
+    }
+
+    res.json({ success: true, notification });
+  } catch (error) {
+    console.error('Mark notification read error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// MentorBot API
+app.post('/api/mentor-bot/ask', authenticateToken, async (req, res) => {
+  try {
+    const { question } = req.body;
+    const userId = req.user.id;
+
+    if (!question) {
+      return res.status(400).json({ message: 'Question is required' });
+    }
+
+    // Simple AI response logic (in a real app, you'd integrate with OpenAI, etc.)
+    const responses = [
+      "That's a great question! Based on my knowledge, I'd recommend focusing on the fundamentals first.",
+      "I understand your concern. Let me break this down into manageable steps for you.",
+      "This is a common challenge many students face. Here's what has worked for others in similar situations.",
+      "Excellent question! The key is to approach this systematically and not rush the process.",
+      "I can help you with that. Let me provide some practical advice based on best practices."
+    ];
+
+    const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+    const confidence = Math.random() * 0.4 + 0.6; // 60-100% confidence
+    const needsEscalation = confidence < 0.7; // Escalate if confidence < 70%
+
+    // Save question to database
+    const questionRecord = new MentorQuestion({
+      user: userId,
+      question: question,
+      answer: randomResponse,
+      confidence: confidence,
+      needsEscalation: needsEscalation,
+      status: 'answered'
+    });
+
+    await questionRecord.save();
+
+    res.json({
+      success: true,
+      answer: randomResponse,
+      confidence: confidence,
+      needsEscalation: needsEscalation,
+      questionId: questionRecord._id
+    });
+  } catch (error) {
+    console.error('MentorBot ask question error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get user's questions
+app.get('/api/mentor-bot/user-questions', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const questions = await MentorQuestion.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.json({ success: true, questions });
+  } catch (error) {
+    console.error('Get user questions error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get question history
+app.get('/api/mentor-bot/history', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { limit = 20, page = 1 } = req.query;
+
+    const questions = await MentorQuestion.find({ user: userId })
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    res.json({ success: true, questions });
+  } catch (error) {
+    console.error('Get question history error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Escalate question to alumni
+app.post('/api/mentor-bot/:questionId/escalate', authenticateToken, async (req, res) => {
+  try {
+    const questionId = req.params.questionId;
+    const { alumniId } = req.body;
+    const userId = req.user.id;
+
+    const question = await MentorQuestion.findOneAndUpdate(
+      { _id: questionId, user: userId },
+      { 
+        needsEscalation: true,
+        escalatedTo: alumniId,
+        status: 'escalated'
+      },
+      { new: true }
+    );
+
+    if (!question) {
+      return res.status(404).json({ message: 'Question not found' });
+    }
+
+    // Send notification to alumni
+    const notification = new Notification({
+      user: alumniId,
+      type: 'mentor_question',
+      title: 'New Mentor Question',
+      message: `A student has escalated a question to you: "${question.question}"`,
+      data: { questionId: question._id, studentId: userId }
+    });
+
+    await notification.save();
+
+    res.json({ success: true, message: 'Question escalated successfully' });
+  } catch (error) {
+    console.error('Escalate question error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get student's own project applications
+app.get('/api/projects/my-applications', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Get applications submitted by the current user (student)
+    const applications = await ProjectApplication.find({ student: userId })
+      .populate('project', 'title description category budget deadline status createdBy')
+      .populate('project.createdBy', 'firstName lastName email')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      applications
+    });
+  } catch (error) {
+    console.error('Get my applications error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Pods API
 app.get('/api/pods', authenticateToken, async (req, res) => {
   try {
@@ -1831,6 +2960,16 @@ app.post('/api/pods', authenticateToken, async (req, res) => {
     await pod.populate('createdBy', 'firstName lastName email');
     await pod.populate('members', 'firstName lastName email role');
 
+    // Award credits for pod creation
+    await CreditsService.awardCredits(
+      req.user.id,
+      75,
+      `Pod created: ${pod.name}`,
+      'pod',
+      'pod_creation',
+      pod._id
+    );
+
     res.status(201).json({
       success: true,
       pod
@@ -1870,6 +3009,16 @@ app.post('/api/pods/:id/join', authenticateToken, async (req, res) => {
       pod.status = 'full';
     }
     await pod.save();
+
+    // Award credits for joining pod
+    await CreditsService.awardCredits(
+      req.user.id,
+      30,
+      `Joined pod: ${pod.name}`,
+      'pod',
+      'pod_join',
+      pod._id
+    );
 
     await pod.populate('members', 'firstName lastName email role');
 
@@ -1946,6 +3095,9 @@ app.get('/api/chat', authenticateToken, async (req, res) => {
       participants: userId
     }).populate('participants', 'firstName lastName email role');
 
+    console.log('Chats found for user:', userId, chats.length);
+    console.log('Sample chat:', chats[0]);
+
     res.json({
       success: true,
       chats
@@ -1999,6 +3151,25 @@ app.get('/api/chat/:chatId/messages', authenticateToken, async (req, res) => {
   }
 });
 
+app.get('/api/chat/available-users', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // Get all users except the current user
+    const users = await User.find({ _id: { $ne: userId } })
+      .select('firstName lastName email role')
+      .sort({ firstName: 1 });
+
+    res.json({
+      success: true,
+      users
+    });
+  } catch (error) {
+    console.error('Get available users error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 app.post('/api/chat/create', authenticateToken, async (req, res) => {
   try {
     const { participantId } = req.body;
@@ -2030,6 +3201,301 @@ app.post('/api/chat/create', authenticateToken, async (req, res) => {
 });
 
 // Health check endpoint
+// Send message with encryption and email notification
+app.post('/api/chat/:chatId/messages', authenticateToken, async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { content, originalContent, senderId, senderEmail, recipientId, recipientEmail, isEncrypted } = req.body;
+    const userId = req.user.id;
+
+    // Verify user is part of this chat
+    const chat = await Chat.findOne({
+      _id: chatId,
+      participants: userId
+    });
+
+    if (!chat) {
+      return res.status(404).json({ message: 'Chat not found' });
+    }
+
+    // Check if users have blocked each other
+    const senderBlocked = await BlockedUser.findOne({
+      blocker: recipientId,
+      blocked: senderId
+    });
+
+    const recipientBlocked = await BlockedUser.findOne({
+      blocker: senderId,
+      blocked: recipientId
+    });
+
+    if (senderBlocked || recipientBlocked) {
+      return res.status(403).json({ 
+        message: 'Cannot send message. One or both users have blocked each other.' 
+      });
+    }
+
+    // Save encrypted message to database
+    const message = {
+      sender: senderId,
+      content: isEncrypted ? content : originalContent, // Store encrypted content
+      originalContent: originalContent, // Store original for email notifications
+      isEncrypted: isEncrypted || false,
+      timestamp: new Date(),
+      readBy: [senderId]
+    };
+
+    const updatedChat = await Chat.findByIdAndUpdate(
+      chatId,
+      {
+        $push: { messages: message },
+        $set: {
+          lastMessage: {
+            content: isEncrypted ? '[Encrypted Message]' : originalContent,
+            timestamp: new Date(),
+            sender: senderId
+          },
+          updatedAt: new Date()
+        }
+      },
+      { new: true }
+    ).populate('messages.sender', 'firstName lastName email');
+
+    // Send email notification to recipient
+    if (recipientEmail && originalContent) {
+      try {
+        // In a real implementation, you would use a proper email service
+        console.log(`Email notification to ${recipientEmail}: New message from ${senderEmail}: "${originalContent}"`);
+        
+        // Here you would integrate with an email service like SendGrid, Nodemailer, etc.
+        // For now, we'll just log it
+      } catch (emailError) {
+        console.error('Error sending email notification:', emailError);
+        // Don't fail the message sending if email fails
+      }
+    }
+
+    // Emit Socket.IO event for real-time updates
+    if (io) {
+      const messageForSocket = {
+        chatId: chatId,
+        message: {
+          _id: message._id || Date.now().toString(),
+          sender: {
+            _id: senderId,
+            firstName: req.user.firstName,
+            lastName: req.user.lastName
+          },
+          content: isEncrypted ? '[Encrypted Message]' : originalContent,
+          timestamp: message.timestamp,
+          isEncrypted: isEncrypted || false
+        }
+      };
+      
+      // Emit to all participants in the chat
+      chat.participants.forEach(participantId => {
+        io.to(participantId.toString()).emit('new_message', messageForSocket);
+      });
+      
+      // Also emit conversation update
+      chat.participants.forEach(participantId => {
+        io.to(participantId.toString()).emit('conversation_updated', {
+          chatId: chatId,
+          lastMessage: messageForSocket.message
+        });
+      });
+    }
+
+    res.json({
+      success: true,
+      message: updatedChat.messages[updatedChat.messages.length - 1]
+    });
+  } catch (error) {
+    console.error('Send message error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Pin/Unpin Chat API endpoints
+app.post('/api/chat/:chatId/pin', authenticateToken, async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const userId = req.user.id;
+
+    // Verify user is part of this chat
+    const chat = await Chat.findOne({
+      _id: chatId,
+      participants: userId
+    });
+
+    if (!chat) {
+      return res.status(404).json({ message: 'Chat not found' });
+    }
+
+    // Check if already pinned
+    const existingPin = await PinnedChat.findOne({
+      user: userId,
+      chat: chatId
+    });
+
+    if (existingPin) {
+      return res.status(400).json({ message: 'Chat is already pinned' });
+    }
+
+    // Create pinned chat record
+    await PinnedChat.create({
+      user: userId,
+      chat: chatId
+    });
+
+    res.json({
+      success: true,
+      message: 'Chat pinned successfully'
+    });
+  } catch (error) {
+    console.error('Pin chat error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.delete('/api/chat/:chatId/pin', authenticateToken, async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const userId = req.user.id;
+
+    // Remove pinned chat record
+    const result = await PinnedChat.findOneAndDelete({
+      user: userId,
+      chat: chatId
+    });
+
+    if (!result) {
+      return res.status(404).json({ message: 'Pinned chat not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Chat unpinned successfully'
+    });
+  } catch (error) {
+    console.error('Unpin chat error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Block/Unblock User API endpoints
+app.post('/api/users/:userId/block', authenticateToken, async (req, res) => {
+  try {
+    const { userId: targetUserId } = req.params;
+    const blockerId = req.user.id;
+
+    if (blockerId === targetUserId) {
+      return res.status(400).json({ message: 'Cannot block yourself' });
+    }
+
+    // Check if user exists
+    const targetUser = await User.findById(targetUserId);
+    if (!targetUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Check if already blocked
+    const existingBlock = await BlockedUser.findOne({
+      blocker: blockerId,
+      blocked: targetUserId
+    });
+
+    if (existingBlock) {
+      return res.status(400).json({ message: 'User is already blocked' });
+    }
+
+    // Create blocked user record
+    await BlockedUser.create({
+      blocker: blockerId,
+      blocked: targetUserId
+    });
+
+    res.json({
+      success: true,
+      message: 'User blocked successfully'
+    });
+  } catch (error) {
+    console.error('Block user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.delete('/api/users/:userId/block', authenticateToken, async (req, res) => {
+  try {
+    const { userId: targetUserId } = req.params;
+    const blockerId = req.user.id;
+
+    // Remove blocked user record
+    const result = await BlockedUser.findOneAndDelete({
+      blocker: blockerId,
+      blocked: targetUserId
+    });
+
+    if (!result) {
+      return res.status(404).json({ message: 'Blocked user not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'User unblocked successfully'
+    });
+  } catch (error) {
+    console.error('Unblock user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get blocked users for current user
+app.get('/api/users/blocked', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const blockedUsers = await BlockedUser.find({ blocker: userId })
+      .populate('blocked', 'firstName lastName email role');
+
+    res.json({
+      success: true,
+      blockedUsers: blockedUsers.map(block => ({
+        id: block.blocked._id,
+        name: `${block.blocked.firstName} ${block.blocked.lastName}`,
+        email: block.blocked.email,
+        role: block.blocked.role,
+        blockedAt: block.blockedAt
+      }))
+    });
+  } catch (error) {
+    console.error('Get blocked users error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get pinned chats for current user
+app.get('/api/chat/pinned', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const pinnedChats = await PinnedChat.find({ user: userId })
+      .populate('chat')
+      .populate('chat.participants', 'firstName lastName email role');
+
+    res.json({
+      success: true,
+      pinnedChats: pinnedChats.map(pin => ({
+        chatId: pin.chat._id,
+        pinnedAt: pin.pinnedAt
+      }))
+    });
+  } catch (error) {
+    console.error('Get pinned chats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'Server is running' });
 });

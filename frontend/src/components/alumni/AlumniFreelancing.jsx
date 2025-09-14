@@ -105,46 +105,85 @@ const AlumniFreelancing = () => {
       };
       
       // Load freelancing projects from API
-      const projectsResponse = await freelancingAPI.getFreelanceProjects();
-      const projectsData = projectsResponse.data.projects || [];
-      
-      const transformedProjects = projectsData.map(project => ({
-        id: project._id,
-        title: project.title || '',
-        client: project.client || '',
-        description: project.description || '',
-        budget: project.budget || 0,
-        status: project.status || '',
-        startDate: project.startDate ? new Date(project.startDate) : null,
-        deadline: project.deadline ? new Date(project.deadline) : null,
-        category: project.category || '',
-        skills: project.skills || [],
-        progress: project.progress || 0
-      }));
+      try {
+        const projectsResponse = await freelancingAPI.getFreelanceProjects();
+        const projectsData = projectsResponse.data.projects || [];
+        
+        const transformedProjects = projectsData.map(project => ({
+          id: project._id,
+          title: project.title || '',
+          client: project.client || '',
+          description: project.description || '',
+          budget: project.budget || 0,
+          status: project.status || '',
+          startDate: project.startDate ? new Date(project.startDate) : null,
+          deadline: project.deadline ? new Date(project.deadline) : null,
+          category: project.category || '',
+          skills: project.skills || [],
+          progress: project.progress || 0
+        }));
+        setProjects(transformedProjects);
+      } catch (error) {
+        console.log('No projects found, using empty array');
+        setProjects([]);
+      }
       
       // Load inquiries from API
-      const inquiriesResponse = await freelancingAPI.getInquiries();
-      const inquiriesData = inquiriesResponse.data.inquiries || [];
-      
-      const transformedInquiries = inquiriesData.map(inquiry => ({
-        id: inquiry._id,
-        clientName: inquiry.clientName || '',
-        clientEmail: inquiry.clientEmail || '',
-        projectTitle: inquiry.projectTitle || '',
-        message: inquiry.message || '',
-        budget: inquiry.budget || 0,
-        timeline: inquiry.timeline || '',
-        status: inquiry.status || '',
-        receivedDate: inquiry.createdAt ? new Date(inquiry.createdAt) : null,
-        skills: inquiry.skills || []
-      }));
+      try {
+        const inquiriesResponse = await freelancingAPI.getInquiries();
+        const inquiriesData = inquiriesResponse.data.inquiries || [];
+        
+        const transformedInquiries = inquiriesData.map(inquiry => ({
+          id: inquiry._id,
+          clientName: inquiry.clientName || '',
+          clientEmail: inquiry.clientEmail || '',
+          projectTitle: inquiry.projectTitle || '',
+          message: inquiry.message || '',
+          budget: inquiry.budget || 0,
+          timeline: inquiry.timeline || '',
+          status: inquiry.status || '',
+          receivedDate: inquiry.createdAt ? new Date(inquiry.createdAt) : null,
+          skills: inquiry.skills || []
+        }));
+        setInquiries(transformedInquiries);
+      } catch (error) {
+        console.log('No inquiries found, using empty array');
+        setInquiries([]);
+      }
 
       setProfile(transformedProfile);
-      setProjects(transformedProjects);
-      setInquiries(transformedInquiries);
     } catch (error) {
       console.error('Error loading freelancing data:', error);
-      showNotification('Failed to load freelancing data', 'error');
+      if (error.response?.status === 404) {
+        // No freelancer profile exists yet
+        setProfile({
+          id: '',
+          isActive: false,
+          title: '',
+          description: '',
+          skills: [],
+          hourlyRate: 0,
+          experience: '',
+          availability: '',
+          rating: 0,
+          completedProjects: 0,
+          totalEarnings: 0,
+          responseTime: '',
+          languages: [],
+          timezone: '',
+          portfolio: [],
+          certifications: [],
+          education: '',
+          location: '',
+          joinedDate: null,
+          lastActive: null
+        });
+        setProjects([]);
+        setInquiries([]);
+        showNotification('No freelancer profile found. Create one to get started!', 'info');
+      } else {
+        showNotification('Failed to load freelancing data', 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -165,10 +204,18 @@ const AlumniFreelancing = () => {
 
   const handleSaveProfile = async () => {
     try {
-      // In a real app, this would update via API
-      setProfile({ ...profileData });
+      if (profile.id) {
+        // Update existing profile
+        await freelancingAPI.updateFreelancerProfile(profileData);
+        setProfile({ ...profileData });
+        showNotification('Profile updated successfully!', 'success');
+      } else {
+        // Create new profile
+        const response = await freelancingAPI.createFreelancerProfile(profileData);
+        setProfile({ ...profileData, id: response.data.freelancer._id });
+        showNotification('Profile created successfully!', 'success');
+      }
       setProfileDialogOpen(false);
-      showNotification('Profile updated successfully!', 'success');
     } catch (error) {
       console.error('Error saving profile:', error);
       showNotification('Failed to save profile', 'error');
@@ -240,41 +287,78 @@ const AlumniFreelancing = () => {
   };
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <Sidebar open={true} userRole="alumni" />
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        {/* Sidebar */}
+        <Sidebar open={true} userRole="alumni" />
 
-      {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3,maxWidth: 'calc(100vw - 280px)' }}>
+        {/* Main Content */}
+        <Box component="main" sx={{ flexGrow: 1, p: 3, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
             Freelancing
           </Typography>
           <Box display="flex" gap={1}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={profile?.isActive || false}
-                  onChange={handleToggleAvailability}
+            {profile?.id ? (
+              <>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={profile?.isActive || false}
+                      onChange={handleToggleAvailability}
+                    />
+                  }
+                  label="Available for Work"
                 />
-              }
-              label="Available for Work"
-            />
-            <Button
-              variant="contained"
-              startIcon={<EditIcon />}
-              onClick={handleEditProfile}
-            >
-              Edit Profile
-            </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<EditIcon />}
+                  onClick={handleEditProfile}
+                >
+                  Edit Profile
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={handleEditProfile}
+                color="primary"
+              >
+                Create Profile
+              </Button>
+            )}
           </Box>
         </Box>
 
         {loading && <LinearProgress sx={{ mb: 2 }} />}
 
+        {/* Welcome Message for New Users */}
+        {!profile?.id && !loading && (
+          <Card sx={{ mb: 4 }}>
+            <CardContent sx={{ textAlign: 'center', py: 4 }}>
+              <WorkIcon sx={{ fontSize: 64, color: 'primary.main', mb: 2 }} />
+              <Typography variant="h5" gutterBottom>
+                Welcome to Freelancing!
+              </Typography>
+              <Typography variant="body1" color="text.secondary" paragraph>
+                Create your freelancer profile to start connecting with clients and showcasing your skills.
+              </Typography>
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<AddIcon />}
+                onClick={handleEditProfile}
+                sx={{ mt: 2 }}
+              >
+                Create Your Profile
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Profile Overview */}
-        {profile && (
+        {profile?.id && (
           <Grid container spacing={3} mb={4}>
             <Grid item xs={12} md={4}>
               <Card>

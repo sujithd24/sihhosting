@@ -50,9 +50,18 @@ const AlumniEvents = () => {
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
 
   useEffect(() => {
-    loadEvents();
-    loadMyEvents();
+    const initializeData = async () => {
+      // Clear any existing notifications when component loads
+      setNotification({ open: false, message: '', type: 'info' });
+      
+      // Load events and my events data
+      await loadEvents();
+      await loadMyEvents();
+    };
+    
+    initializeData();
   }, []);
+
 
   const loadEvents = async () => {
     try {
@@ -70,11 +79,16 @@ const AlumniEvents = () => {
         date: new Date(event.date),
         location: event.location || '',
         maxParticipants: event.maxParticipants || 0,
-        currentParticipants: event.participants || 0,
+        currentParticipants: event.currentParticipants || 0, // Use currentParticipants from API
         status: event.status || '',
         category: event.category || '',
         organizer: event.organizer || '',
+        isRegistered: event.isRegistered || false, // Include registration status
+        isFull: event.isFull || false, // Include full status
+        hasSameDayConflict: event.hasSameDayConflict || false, // Include same-day conflict status
+        conflictingEvent: event.conflictingEvent || null, // Include conflicting event name
       }));
+      
       
       setEvents(transformedEvents);
     } catch (error) {
@@ -102,7 +116,6 @@ const AlumniEvents = () => {
         category: event.category || '',
         organizer: event.organizer || '',
       }));
-      
       setMyEvents(transformedMyEvents);
     } catch (error) {
       console.error('Error loading my events:', error);
@@ -117,18 +130,41 @@ const AlumniEvents = () => {
     setNotification(prev => ({ ...prev, open: false }));
   };
 
+  const handleRefresh = async () => {
+    await loadEvents();
+    await loadMyEvents();
+    showNotification('Data refreshed', 'success');
+  };
+
   const handleRegisterEvent = async (event) => {
     try {
+      
       // Call API to register for the event
       await eventsAPI.registerForEvent(event.id);
       showNotification(`Successfully registered for ${event.title}`, 'success');
       
-      // Reload events to update participant count
+      // Reload events to update participant count and registration status
       loadEvents();
       loadMyEvents();
     } catch (error) {
       console.error('Error registering for event:', error);
-      showNotification(error.response?.data?.message || 'Failed to register for event', 'error');
+      console.error('Full error object:', error);
+      console.error('Error response:', error.response);
+      console.error('Error response data:', error.response?.data);
+      console.error('Error response status:', error.response?.status);
+      console.error('Error response statusText:', error.response?.statusText);
+      
+      const errorMessage = error.response?.data?.message || 'Failed to register for event';
+      
+      // If user is already registered, reload data to sync UI state instead of showing error
+      if (errorMessage.includes('already registered')) {
+        // Don't show error notification, just reload data to sync UI
+        await loadEvents();
+        await loadMyEvents();
+        showNotification('Registration status updated', 'info');
+      } else {
+        showNotification(errorMessage, 'error');
+      }
     }
   };
 
@@ -161,7 +197,9 @@ const AlumniEvents = () => {
   };
 
   const isRegistered = (eventId) => {
-    return myEvents.some(event => event.id === eventId);
+    // Check if the event has isRegistered property from API
+    const event = events.find(e => e.id === eventId);
+    return event ? event.isRegistered : false;
   };
 
   const filteredEvents = events.filter(event => {
@@ -299,6 +337,17 @@ const AlumniEvents = () => {
                   </Select>
                 </FormControl>
               </Grid>
+              <Grid item xs={12} md={3}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  startIcon={<RefreshIcon />}
+                  onClick={handleRefresh}
+                  disabled={loading}
+                >
+                  Refresh
+                </Button>
+              </Grid>
             </Grid>
           </CardContent>
         </Card>
@@ -359,13 +408,24 @@ const AlumniEvents = () => {
                         Unregister
                       </Button>
                     ) : (
-                      <Button
-                        variant="contained"
-                        onClick={() => handleRegisterEvent(event)}
-                        disabled={event.currentParticipants >= event.maxParticipants}
+                      <Tooltip 
+                        title={event.hasSameDayConflict ? 
+                          `You are already registered for "${event.conflictingEvent}" on the same day` : 
+                          event.isFull ? 'Event is full' : 'Register for this event'
+                        }
                       >
-                        {event.currentParticipants >= event.maxParticipants ? 'Full' : 'Register'}
-                      </Button>
+                        <span>
+                          <Button
+                            variant="contained"
+                            onClick={() => handleRegisterEvent(event)}
+                            disabled={event.isFull || event.hasSameDayConflict}
+                            color={event.hasSameDayConflict ? 'warning' : 'primary'}
+                          >
+                            {event.isFull ? 'Full' : 
+                             event.hasSameDayConflict ? 'Same Day Conflict' : 'Register'}
+                          </Button>
+                        </span>
+                      </Tooltip>
                     )}
                     <Box display="flex" gap={1}>
                       <Tooltip title="Add to Calendar">

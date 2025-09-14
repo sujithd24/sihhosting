@@ -51,6 +51,7 @@ import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { projectsAPI } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -61,6 +62,7 @@ import NotificationSnackbar from '../shared/NotificationSnackbar';
  * Allows alumni to create and manage projects for students
  */
 const AlumniProjects = () => {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [projects, setProjects] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -87,9 +89,11 @@ const AlumniProjects = () => {
 
   // Load projects data
   useEffect(() => {
-    loadProjects();
-    loadApplications();
-  }, []);
+    if (user) {
+      loadProjects();
+      loadApplications();
+    }
+  }, [user]);
 
   const loadProjects = async () => {
     try {
@@ -99,8 +103,13 @@ const AlumniProjects = () => {
       const response = await projectsAPI.getProjects({ limit: 20 });
       const projectsData = response.data.projects || [];
       
+      // Filter projects to show only those created by the current user
+      const userProjects = projectsData.filter(project => 
+        project.createdBy && project.createdBy._id === user?.id
+      );
+      
       // Transform API data to match component expectations
-      const transformedProjects = projectsData.map(project => ({
+      const transformedProjects = userProjects.map(project => ({
         id: project._id,
         title: project.title,
         description: project.description || '',
@@ -214,30 +223,49 @@ const AlumniProjects = () => {
   const handleSaveProject = async () => {
     try {
       setLoading(true);
+      
+      // Validate required fields
+      if (!projectData.title.trim()) {
+        showNotification('Project title is required', 'error');
+        return;
+      }
+      if (!projectData.description.trim()) {
+        showNotification('Project description is required', 'error');
+        return;
+      }
+      if (!projectData.category) {
+        showNotification('Project category is required', 'error');
+        return;
+      }
+
       if (selectedProject) {
         // Update existing project
-        setProjects(prev => 
-          prev.map(p => 
-            p.id === selectedProject.id 
-              ? { ...p, ...projectData }
-              : p
-          )
-        );
+        console.log('Updating project:', selectedProject.id, projectData);
+        await projectsAPI.updateProject(selectedProject.id, projectData);
         showNotification('Project updated successfully', 'success');
       } else {
         // Create new project
-        const newProject = {
-          id: Date.now().toString(),
-          ...projectData,
-          status: 'active',
-          applications: 0,
-          createdAt: new Date(),
+        const projectPayload = {
+          title: projectData.title.trim(),
+          description: projectData.description.trim(),
+          requirements: projectData.requirements.trim(),
+          skills: projectData.skills,
+          duration: projectData.duration.trim(),
+          budget: parseFloat(projectData.budget) || 0,
+          deadline: projectData.deadline,
+          maxParticipants: parseInt(projectData.maxParticipants) || 1,
+          category: projectData.category,
+          status: 'active'
         };
-        setProjects(prev => [newProject, ...prev]);
+        
+        console.log('Creating project with data:', projectPayload);
+        await projectsAPI.createProject(projectPayload);
         showNotification('Project created successfully', 'success');
       }
+      
       setProjectDialogOpen(false);
       setSelectedProject(null);
+      loadProjects(); // Reload projects from API
     } catch (error) {
       console.error('Error saving project:', error);
       showNotification('Failed to save project', 'error');
@@ -279,8 +307,10 @@ const AlumniProjects = () => {
         );
         showNotification('Application rejected', 'info');
       } else if (confirmAction === 'delete') {
-        setProjects(prev => prev.filter(p => p.id !== selectedProject.id));
+        console.log('Deleting project:', selectedProject.id);
+        await projectsAPI.deleteProject(selectedProject.id);
         showNotification('Project deleted successfully', 'success');
+        loadProjects(); // Reload projects from API
       }
       setConfirmDialogOpen(false);
       setSelectedProject(null);

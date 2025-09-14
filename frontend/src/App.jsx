@@ -10,6 +10,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import Login from './components/auth/Login';
 import Signup from './components/auth/Signup';
 import AdminDashboard from './components/admin/AdminDashboard';
+import AdminChat from './components/admin/AdminChat';
 import AdminUsers from './components/admin/AdminUsers';
 import AdminEvents from './components/admin/AdminEvents';
 import AdminAnalytics from './components/admin/AdminAnalytics';
@@ -113,6 +114,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminDashboard />
+                </AdminRoute>
+              } 
+            />
+            <Route 
+              path="/admin/chat" 
+              element={
+                <AdminRoute>
+                  <AdminChat />
                 </AdminRoute>
               } 
             />

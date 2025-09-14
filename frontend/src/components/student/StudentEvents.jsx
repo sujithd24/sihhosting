@@ -77,7 +77,21 @@ const StudentEvents = () => {
       const response = await eventsAPI.getEvents({ 
         limit: 50
       });
-      setEvents(response.data.events || []);
+      const eventsData = response.data.events || [];
+      
+      // Transform API data to include registration info
+      const transformedEvents = eventsData.map(event => ({
+        ...event,
+        id: event._id,
+        date: new Date(event.date),
+        currentParticipants: event.currentParticipants || 0,
+        isRegistered: event.isRegistered || false,
+        isFull: event.isFull || false,
+        hasSameDayConflict: event.hasSameDayConflict || false,
+        conflictingEvent: event.conflictingEvent || null,
+      }));
+      
+      setEvents(transformedEvents);
     } catch (error) {
       console.error('Error loading events:', error);
       showNotification('Failed to load events', 'error');
@@ -88,34 +102,21 @@ const StudentEvents = () => {
 
   const loadMyRegistrations = async () => {
     try {
-      // Mock data for now - in real app, this would fetch from API
-      const mockRegistrations = [
-        {
-          id: '1',
-          eventId: '1',
-          eventTitle: 'Tech Meetup 2024',
-          eventDate: new Date('2024-03-15'),
-          status: 'registered',
-          registeredDate: new Date('2024-01-20'),
-        },
-        {
-          id: '2',
-          eventId: '2',
-          eventTitle: 'Career Guidance Session',
-          eventDate: new Date('2024-03-20'),
-          status: 'registered',
-          registeredDate: new Date('2024-01-18'),
-        },
-        {
-          id: '3',
-          eventId: '3',
-          eventTitle: 'Alumni Networking Event',
-          eventDate: new Date('2024-02-15'),
-          status: 'attended',
-          registeredDate: new Date('2024-01-15'),
-        },
-      ];
-      setMyRegistrations(mockRegistrations);
+      // Load user's registered events from API
+      const response = await eventsAPI.getMyEvents();
+      const myEventsData = response.data.events || [];
+      
+      // Transform API data to match component expectations
+      const transformedMyEvents = myEventsData.map(event => ({
+        id: event._id,
+        eventId: event._id,
+        eventTitle: event.title,
+        eventDate: new Date(event.date),
+        status: 'registered',
+        registeredDate: new Date(event.registeredAt || event.createdAt),
+      }));
+      
+      setMyRegistrations(transformedMyEvents);
     } catch (error) {
       console.error('Error loading registrations:', error);
     }
@@ -158,10 +159,27 @@ const StudentEvents = () => {
     try {
       await eventsAPI.registerForEvent(event._id || event.id);
       showNotification('Successfully registered for event!', 'success');
+      
+      // Reload events to update registration status and participant count
+      loadEvents();
       loadMyRegistrations();
     } catch (error) {
       console.error('Error registering for event:', error);
-      showNotification('Failed to register for event', 'error');
+      showNotification(error.response?.data?.message || 'Failed to register for event', 'error');
+    }
+  };
+
+  const handleUnregisterEvent = async (event) => {
+    try {
+      await eventsAPI.unregisterFromEvent(event._id || event.id);
+      showNotification('Successfully unregistered from event!', 'info');
+      
+      // Reload events to update registration status and participant count
+      loadEvents();
+      loadMyRegistrations();
+    } catch (error) {
+      console.error('Error unregistering from event:', error);
+      showNotification(error.response?.data?.message || 'Failed to unregister from event', 'error');
     }
   };
 
@@ -194,7 +212,9 @@ const StudentEvents = () => {
   };
 
   const isEventRegistered = (eventId) => {
-    return myRegistrations.some(reg => reg.eventId === eventId && reg.status === 'registered');
+    // Check if the event has isRegistered property from API
+    const event = events.find(e => (e._id || e.id) === eventId);
+    return event ? event.isRegistered : false;
   };
 
   const formatEventDate = (date) => {
@@ -359,14 +379,39 @@ const StudentEvents = () => {
                               <EventIcon />
                             </IconButton>
                           </Tooltip>
-                          <Button
-                            variant="contained"
-                            startIcon={<CheckIcon />}
-                            onClick={() => handleRegisterEvent(event)}
-                            disabled={event.status !== 'upcoming' || isEventRegistered(event._id || event.id)}
-                          >
-                            {isEventRegistered(event._id || event.id) ? 'Registered' : 'Register'}
-                          </Button>
+                          {isEventRegistered(event._id || event.id) ? (
+                            <Tooltip title="Unregister from this event">
+                              <Button
+                                variant="outlined"
+                                startIcon={<CancelIcon />}
+                                onClick={() => handleUnregisterEvent(event)}
+                                color="error"
+                              >
+                                Unregister
+                              </Button>
+                            </Tooltip>
+                          ) : (
+                            <Tooltip 
+                              title={event.hasSameDayConflict ? 
+                                `You are already registered for "${event.conflictingEvent}" on the same day` : 
+                                event.isFull ? 'Event is full' : 
+                                event.status !== 'upcoming' ? 'Event is not upcoming' : 'Register for this event'
+                              }
+                            >
+                              <span>
+                                <Button
+                                  variant="contained"
+                                  startIcon={<CheckIcon />}
+                                  onClick={() => handleRegisterEvent(event)}
+                                  disabled={event.status !== 'upcoming' || event.isFull || event.hasSameDayConflict}
+                                  color={event.hasSameDayConflict ? 'warning' : 'primary'}
+                                >
+                                  {event.isFull ? 'Full' :
+                                   event.hasSameDayConflict ? 'Same Day Conflict' : 'Register'}
+                                </Button>
+                              </span>
+                            </Tooltip>
+                          )}
                         </Box>
                       </Box>
                     </CardContent>

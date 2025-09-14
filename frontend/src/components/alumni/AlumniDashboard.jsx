@@ -33,7 +33,7 @@ import {
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, creditsAPI, podsAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -72,17 +72,37 @@ const AlumniDashboard = () => {
     loadDashboardData();
   }, []);
 
+  // Load fresh user data from API
+  const loadUserData = async () => {
+    try {
+      const response = await authAPI.getProfile();
+      if (response.data.success) {
+        // Update the user context with fresh data
+        // Note: In a real app, you might want to update the auth context here
+        console.log('Fresh user data loaded:', response.data.user);
+      }
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    }
+  };
+
   // Load all dashboard data
   const loadDashboardData = async () => {
     try {
       setLoading(true);
       
+      // Load fresh user data first
+      await loadUserData();
+      
       // Load user's projects (created by alumni)
       const projectsResponse = await projectsAPI.getProjects({ 
-        createdBy: user?.id,
         limit: 5 
       });
-      setRecentProjects(projectsResponse.data.projects || []);
+      // Filter projects created by current user
+      const userProjects = (projectsResponse.data.projects || []).filter(project => 
+        project.createdBy && project.createdBy._id === user?.id
+      );
+      setRecentProjects(userProjects);
 
       // Load upcoming events
       const eventsResponse = await eventsAPI.getEvents({ 
@@ -112,12 +132,11 @@ const AlumniDashboard = () => {
       }
 
       // Calculate real stats from data
-      const projects = projectsResponse.data.projects || [];
       setStats(prev => ({
         ...prev,
-        totalProjects: projects.length,
-        activeProjects: projects.filter(p => p.status === 'active').length,
-        completedProjects: projects.filter(p => p.status === 'completed').length,
+        totalProjects: userProjects.length,
+        activeProjects: userProjects.filter(p => p.status === 'active').length,
+        completedProjects: userProjects.filter(p => p.status === 'completed').length,
         totalPods: podsResponse.data.pods?.length || 0,
         mentoringHours: 0, // Load from database when API is available
       }));
@@ -126,7 +145,7 @@ const AlumniDashboard = () => {
       const notifications = [];
       
       // Check for new project applications
-      const projectsWithApplications = projects.filter(p => p.applications && p.applications.length > 0);
+      const projectsWithApplications = userProjects.filter(p => p.applications && p.applications.length > 0);
       if (projectsWithApplications.length > 0) {
         notifications.push({
           id: 1,

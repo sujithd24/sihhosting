@@ -34,6 +34,7 @@ import {
   Diamond as DiamondIcon,
 } from '@mui/icons-material';
 import { creditsAPI } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -43,6 +44,7 @@ import NotificationSnackbar from '../shared/NotificationSnackbar';
  * Displays credits, badges, and gamification features
  */
 const AlumniCredits = () => {
+  const { user } = useAuth();
   // State management
   const [credits, setCredits] = useState(0);
   const [badges, setBadges] = useState([]);
@@ -52,8 +54,10 @@ const AlumniCredits = () => {
 
   // Load credits data
   useEffect(() => {
-    loadCreditsData();
-  }, []);
+    if (user) {
+      loadCreditsData();
+    }
+  }, [user]);
 
   const loadCreditsData = async () => {
     try {
