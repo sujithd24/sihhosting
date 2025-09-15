@@ -43,6 +43,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import MessageBubble from '../shared/MessageBubble';
 
 // Simple encryption utilities for end-to-end encryption
 // Generate a deterministic encryption key based on chat participants
@@ -294,14 +295,21 @@ const AlumniChat = () => {
           }
         }
         
+        // Handle populated sender data
+        const senderData = message.sender;
+        const senderName = senderData 
+          ? `${senderData.firstName || ''} ${senderData.lastName || ''}`.trim()
+          : 'Unknown User';
+        
         return {
           id: message._id,
-          senderId: message.sender,
-          senderName: message.senderName || '',
+          senderId: senderData?._id || message.sender,
+          senderName: senderName,
           content: content,
-          timestamp: message.createdAt ? new Date(message.createdAt) : null,
-          type: message.sender === user.id ? 'sent' : 'received',
-          isEncrypted: message.isEncrypted || false
+          timestamp: message.timestamp ? new Date(message.timestamp) : new Date(),
+          type: (senderData?._id || message.sender) === user.id ? 'sent' : 'received',
+          isEncrypted: message.isEncrypted || false,
+          sender: senderData // Keep full sender object for MessageBubble
         };
       }));
       
@@ -796,38 +804,13 @@ const AlumniChat = () => {
                 {/* Messages */}
                 <Box sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
                   {messages.map((message, index) => (
-                    <Box
+                    <MessageBubble
                       key={message.id}
-                      sx={{
-                        display: 'flex',
-                        justifyContent: message.type === 'sent' ? 'flex-end' : 'flex-start',
-                        mb: 2,
-                      }}
-                    >
-                      <Paper
-                        sx={{
-                          p: 2,
-                          maxWidth: '70%',
-                          bgcolor: message.type === 'sent' ? 'primary.main' : 'grey.100',
-                          color: message.type === 'sent' ? 'primary.contrastText' : 'text.primary',
-                        }}
-                      >
-                        <Typography component="div" variant="body1">
-                          {message.content}
-                        </Typography>
-                        <Typography
-                          component="div"
-                          variant="caption"
-                          sx={{
-                            display: 'block',
-                            mt: 1,
-                            opacity: 0.7,
-                          }}
-                        >
-                          {formatMessageTime(message.timestamp)}
-                        </Typography>
-                      </Paper>
-                    </Box>
+                      message={message}
+                      isOwnMessage={message.type === 'sent'}
+                      showAvatar={true}
+                      showSenderName={false}
+                    />
                   ))}
                 </Box>
 

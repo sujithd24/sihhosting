@@ -14,6 +14,7 @@ import {
 import {
   Message as MessageIcon,
   Person as PersonIcon,
+  Refresh as RefreshIcon,
 } from '@mui/icons-material';
 import { chatAPI } from '../../services/api';
 
@@ -21,7 +22,7 @@ import { chatAPI } from '../../services/api';
  * Chat List Component
  * Shows list of conversations for sidebar
  */
-const ChatList = ({ onUserSelect, selectedUserId }) => {
+const ChatList = ({ onUserSelect, selectedUserId, refreshTrigger }) => {
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,13 +31,29 @@ const ChatList = ({ onUserSelect, selectedUserId }) => {
     loadConversations();
   }, []);
 
+  // Refresh conversations when refreshTrigger changes
+  useEffect(() => {
+    if (refreshTrigger) {
+      loadConversations();
+    }
+  }, [refreshTrigger]);
+
   const loadConversations = async () => {
     try {
       setLoading(true);
       const response = await chatAPI.getConversations();
+      console.log('ChatList - Conversations API Response:', response.data);
       setConversations(response.data.conversations || []);
     } catch (error) {
       console.error('Error loading conversations:', error);
+      // Fallback to getChats if getConversations fails
+      try {
+        const fallbackResponse = await chatAPI.getChats();
+        console.log('ChatList - Fallback Chats API Response:', fallbackResponse.data);
+        setConversations(fallbackResponse.data.chats || []);
+      } catch (fallbackError) {
+        console.error('Error loading chats fallback:', fallbackError);
+      }
     } finally {
       setLoading(false);
     }
@@ -76,6 +93,15 @@ const ChatList = ({ onUserSelect, selectedUserId }) => {
           <MessageIcon sx={{ mr: 1 }} />
           Messages
         </Typography>
+        <Tooltip title="Refresh conversations">
+          <IconButton 
+            onClick={loadConversations}
+            disabled={loading}
+            size="small"
+          >
+            <RefreshIcon />
+          </IconButton>
+        </Tooltip>
       </Box>
       
       <List sx={{ p: 0 }}>

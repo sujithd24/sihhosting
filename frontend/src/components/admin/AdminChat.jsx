@@ -21,6 +21,10 @@ import {
   LinearProgress,
   Chip,
   Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
 } from '@mui/material';
 import {
   Send as SendIcon,
@@ -40,9 +44,11 @@ import {
 import { io } from 'socket.io-client';
 import { chatAPI, usersAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { processMessages, decryptMessage } from '../../utils/messageUtils';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import MessageBubble from '../shared/MessageBubble';
 
 /**
  * Admin Chat component
@@ -79,21 +85,22 @@ const AdminChat = () => {
       newSocket.emit('join', user.id);
 
       // Listen for new messages
-      newSocket.on('new_message', (data) => {
+      newSocket.on('new_message', async (data) => {
         if (selectedChat && data.chatId === selectedChat.id) {
-          // Add message to current chat
-          const newMessage = {
+          // Process new message with decryption
+          const decryptedContent = await decryptMessage(data.message, 'admin', selectedChat.id, user.id, selectedChat.participant?.id);
+          const processedMessage = {
             id: data.message._id,
             senderId: data.message.sender._id,
             senderName: `${data.message.sender.firstName} ${data.message.sender.lastName}`,
             senderEmail: data.message.sender.email,
-            content: data.message.content,
+            content: decryptedContent,
             timestamp: new Date(data.message.timestamp),
             type: data.message.sender._id === user.id ? 'sent' : 'received',
             isEncrypted: data.message.isEncrypted || false
           };
           
-          setMessages(prev => [...prev, newMessage]);
+          setMessages(prev => [...prev, processedMessage]);
         }
       });
 
@@ -205,30 +212,41 @@ const AdminChat = () => {
     try {
       // Load messages from API
       const response = await chatAPI.getMessages(chatId);
+      console.log('AdminChat - Raw API Response:', response.data);
       const messagesData = response.data.messages || [];
+      console.log('AdminChat - Messages Data:', messagesData);
       
       // Transform API data to match component expectations
       const transformedMessages = messagesData.map(message => {
-        let content = message.content || '';
+        console.log('AdminChat - Processing message:', message);
         
-        // Handle encrypted messages (show decrypted content for admin)
-        if (message.isEncrypted && typeof message.content === 'object' && message.content.encrypted) {
-          content = '[Encrypted Message]';
-        }
+        // Handle populated sender data
+        const senderData = message.sender;
+        const senderName = senderData 
+          ? `${senderData.firstName || ''} ${senderData.lastName || ''}`.trim()
+          : 'Unknown User';
         
         return {
           id: message._id,
-          senderId: message.sender,
-          senderName: message.senderName || '',
-          senderEmail: message.senderEmail || '',
-          content: content,
-          timestamp: message.createdAt ? new Date(message.createdAt) : null,
-          type: message.sender === user.id ? 'sent' : 'received',
-          isEncrypted: message.isEncrypted || false
+          senderId: senderData?._id || message.sender,
+          senderName: senderName,
+          senderEmail: senderData?.email || '',
+          content: message.content || '',
+          timestamp: message.timestamp ? new Date(message.timestamp) : new Date(),
+          type: (senderData?._id || message.sender) === user.id ? 'sent' : 'received',
+          isEncrypted: message.isEncrypted || false,
+          sender: senderData // Keep full sender object for MessageBubble
         };
       });
       
-      setMessages(transformedMessages);
+      console.log('AdminChat - Transformed messages:', transformedMessages);
+      
+      // Process messages with decryption
+      const processedMessages = await processMessages(transformedMessages, 'admin', chatId, user.id, selectedChat?.participant?.id);
+      
+      console.log('AdminChat - Processed messages:', processedMessages);
+      
+      setMessages(processedMessages);
     } catch (error) {
       console.error('Error loading admin messages:', error);
       showNotification('Failed to load messages', 'error');
@@ -485,6 +503,19 @@ const AdminChat = () => {
             >
               Blocked Users ({blockedUsersList.length})
             </Button>
+            <Button
+              variant="outlined"
+              onClick={() => {
+                console.log('=== ADMIN DEBUG: Current messages ===');
+                console.log('Messages state:', messages);
+                console.log('Selected chat:', selectedChat);
+                if (selectedChat) {
+                  console.log('Selected chat ID:', selectedChat.id);
+                }
+              }}
+            >
+              Debug Messages
+            </Button>
           </Box>
         </Box>
 
@@ -690,38 +721,13 @@ const AdminChat = () => {
                 {/* Messages */}
                 <Box sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
                   {messages.map((message, index) => (
-                    <Box
+                    <MessageBubble
                       key={message.id}
-                      sx={{
-                        display: 'flex',
-                        justifyContent: message.type === 'sent' ? 'flex-end' : 'flex-start',
-                        mb: 2,
-                      }}
-                    >
-                      <Paper
-                        sx={{
-                          p: 2,
-                          maxWidth: '70%',
-                          bgcolor: message.type === 'sent' ? 'primary.main' : 'grey.100',
-                          color: message.type === 'sent' ? 'primary.contrastText' : 'text.primary',
-                        }}
-                      >
-                        <Typography component="div" variant="body1">
-                          {message.content}
-                        </Typography>
-                        <Typography
-                          component="div"
-                          variant="caption"
-                          sx={{
-                            display: 'block',
-                            mt: 1,
-                            opacity: 0.7,
-                          }}
-                        >
-                          {formatMessageTime(message.timestamp)}
-                        </Typography>
-                      </Paper>
-                    </Box>
+                      message={message}
+                      isOwnMessage={message.type === 'sent'}
+                      showAvatar={true}
+                      showSenderName={false}
+                    />
                   ))}
                 </Box>
 

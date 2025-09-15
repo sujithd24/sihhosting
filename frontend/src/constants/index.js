@@ -14,10 +14,12 @@ export const ROUTES = {
   // Admin routes
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_USERS: '/admin/users',
+  ADMIN_CHAT: '/admin/chat',
   ADMIN_EVENTS: '/admin/events',
   ADMIN_ANALYTICS: '/admin/analytics',
   ADMIN_SCHOLARSHIPS: '/admin/scholarships',
   ADMIN_FREELANCING: '/admin/freelancing',
+  ADMIN_DATA_IMPORT: '/admin/data-import',
   
   // Alumni routes
   ALUMNI_DASHBOARD: '/alumni/dashboard',
@@ -28,11 +30,13 @@ export const ROUTES = {
   ALUMNI_EVENTS: '/alumni/events',
   ALUMNI_CHAT: '/alumni/chat',
   ALUMNI_FREELANCING: '/alumni/freelancing',
+  ALUMNI_EXPERIENCES: '/alumni/experiences',
   
   // Student routes
   STUDENT_DASHBOARD: '/student/dashboard',
   STUDENT_PROFILE: '/student/profile',
   STUDENT_CONNECT: '/student/connect',
+  STUDENT_CHAT: '/student/chat',
   STUDENT_MENTOR_BOT: '/student/mentor-bot',
   STUDENT_PROJECTS: '/student/projects',
   STUDENT_EVENTS: '/student/events',
@@ -55,6 +59,7 @@ export const API_ENDPOINTS = {
   SCHOLARSHIPS: '/scholarships',
   FREELANCING: '/freelancers',
   MENTOR_BOT: '/mentor-bot',
+  EXPERIENCES: '/experiences',
 };
 
 // Event status options

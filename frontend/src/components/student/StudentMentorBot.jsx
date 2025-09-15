@@ -50,12 +50,17 @@ const StudentMentorBot = () => {
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [alumni, setAlumni] = useState([]);
   const [selectedAlumni, setSelectedAlumni] = useState('');
+  const [mostAskedQuestions, setMostAskedQuestions] = useState([]);
+  const [activeAlumni, setActiveAlumni] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
 
   // Load initial data
   useEffect(() => {
     loadChatHistory();
     loadAlumni();
+    loadMostAskedQuestions();
+    loadActiveAlumni();
   }, []);
 
   const loadChatHistory = async () => {
@@ -88,12 +93,35 @@ const StudentMentorBot = () => {
     }
   };
 
+  const loadMostAskedQuestions = async () => {
+    try {
+      const response = await mentorBotAPI.getMostAskedQuestions();
+      setMostAskedQuestions(response.data.questions || []);
+    } catch (error) {
+      console.error('Error loading most asked questions:', error);
+    }
+  };
+
+  const loadActiveAlumni = async () => {
+    try {
+      const response = await mentorBotAPI.getActiveAlumni({ limit: 5 });
+      setActiveAlumni(response.data.alumni || []);
+    } catch (error) {
+      console.error('Error loading active alumni:', error);
+    }
+  };
+
   const showNotification = (message, type = 'info') => {
     setNotification({ open: true, message, type });
   };
 
   const handleNotificationClose = () => {
     setNotification(prev => ({ ...prev, open: false }));
+  };
+
+  const handleQuestionClick = (question) => {
+    setInputMessage(question);
+    setShowSuggestions(false);
   };
 
   const handleSendMessage = async () => {
@@ -377,6 +405,92 @@ const StudentMentorBot = () => {
                       <ListItemText
                         primary={`${alumnus.firstName} ${alumnus.lastName}`}
                         secondary={`${alumnus.position} at ${alumnus.company}`}
+                      />
+                    </ListItem>
+                  ))}
+                </List>
+              </CardContent>
+            </Card>
+
+            {/* Most Asked Questions */}
+            <Card sx={{ mb: 2 }}>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Most Asked Questions
+                </Typography>
+                <List dense>
+                  {mostAskedQuestions.slice(0, 5).map((question, index) => (
+                    <ListItem 
+                      key={index}
+                      button
+                      onClick={() => handleQuestionClick(question.text)}
+                      sx={{ 
+                        borderRadius: 1,
+                        mb: 0.5,
+                        '&:hover': { bgcolor: 'action.hover' }
+                      }}
+                    >
+                      <ListItemText
+                        primary={question.text}
+                        secondary={`Asked ${question.count} times`}
+                        primaryTypographyProps={{ variant: 'body2' }}
+                        secondaryTypographyProps={{ variant: 'caption' }}
+                      />
+                    </ListItem>
+                  ))}
+                </List>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  size="small"
+                  onClick={() => setShowSuggestions(!showSuggestions)}
+                  sx={{ mt: 1 }}
+                >
+                  {showSuggestions ? 'Hide' : 'Show'} All Questions
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Active Alumni Suggestions */}
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  Most Active Alumni
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Based on credit points and activity level
+                </Typography>
+                <List dense>
+                  {activeAlumni.map((alumnus, index) => (
+                    <ListItem key={alumnus.id}>
+                      <ListItemAvatar>
+                        <Avatar sx={{ bgcolor: 'primary.main' }}>
+                          {alumnus.firstName?.charAt(0)}{alumnus.lastName?.charAt(0)}
+                        </Avatar>
+                      </ListItemAvatar>
+                      <ListItemText
+                        primary={`${alumnus.firstName} ${alumnus.lastName}`}
+                        secondary={
+                          <Box>
+                            <Typography variant="caption" display="block">
+                              {alumnus.position} at {alumnus.company}
+                            </Typography>
+                            <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                              <Chip 
+                                label={`${alumnus.credits || 0} credits`} 
+                                size="small" 
+                                color="primary" 
+                                variant="outlined"
+                              />
+                              <Chip 
+                                label={`Level ${alumnus.level || 1}`} 
+                                size="small" 
+                                color="secondary" 
+                                variant="outlined"
+                              />
+                            </Box>
+                          </Box>
+                        }
                       />
                     </ListItem>
                   ))}

@@ -25,6 +25,8 @@ import {
 import { io } from 'socket.io-client';
 import { chatAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { processMessages, decryptMessage } from '../../utils/messageUtils';
+import MessageBubble from './MessageBubble';
 
 /**
  * Real-time Chat Component
@@ -52,9 +54,16 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
       newSocket.emit('join', user.id);
 
       // Listen for new messages
-      newSocket.on('new_message', (data) => {
+      newSocket.on('new_message', async (data) => {
         if (data.chatId === chatId) {
-          setMessages(prev => [...prev, data.message]);
+          // Process new message with decryption
+          const decryptedContent = await decryptMessage(data.message, 'student', chatId, user.id, selectedUser?.id);
+          const processedMessage = {
+            ...data.message,
+            content: decryptedContent
+          };
+          
+          setMessages(prev => [...prev, processedMessage]);
         }
       });
 
@@ -87,9 +96,66 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
       
       // Load messages
       const messagesResponse = await chatAPI.getMessages(response.data.chat._id);
-      setMessages(messagesResponse.data.messages || []);
+      console.log('RealTimeChat - Messages API Response:', messagesResponse.data);
+      
+      // Transform API data to match component expectations
+      const transformedMessages = (messagesResponse.data.messages || []).map(message => {
+        // Handle populated sender data
+        const senderData = message.sender;
+        const senderName = senderData 
+          ? `${senderData.firstName || ''} ${senderData.lastName || ''}`.trim()
+          : 'Unknown User';
+        
+        return {
+          id: message._id,
+          senderId: senderData?._id || message.sender,
+          senderName: senderName,
+          content: message.content || '',
+          timestamp: message.timestamp ? new Date(message.timestamp) : new Date(),
+          type: (senderData?._id || message.sender) === user.id ? 'sent' : 'received',
+          isEncrypted: message.isEncrypted || false,
+          sender: senderData // Keep full sender object for MessageBubble
+        };
+      });
+      
+      // Process messages with decryption
+      const processedMessages = await processMessages(transformedMessages, 'student', chatId, user.id, selectedUser?.id);
+      
+      setMessages(processedMessages);
     } catch (error) {
       console.error('Error loading chat:', error);
+      // Try to load existing messages even if chat creation fails
+      try {
+        const messagesResponse = await chatAPI.getMessages(selectedUser._id);
+        console.log('RealTimeChat - Direct Messages API Response:', messagesResponse.data);
+        
+        // Transform API data to match component expectations
+        const transformedMessages = (messagesResponse.data.messages || []).map(message => {
+          // Handle populated sender data
+          const senderData = message.sender;
+          const senderName = senderData 
+            ? `${senderData.firstName || ''} ${senderData.lastName || ''}`.trim()
+            : 'Unknown User';
+          
+          return {
+            id: message._id,
+            senderId: senderData?._id || message.sender,
+            senderName: senderName,
+            content: message.content || '',
+            timestamp: message.timestamp ? new Date(message.timestamp) : new Date(),
+            type: (senderData?._id || message.sender) === user.id ? 'sent' : 'received',
+            isEncrypted: message.isEncrypted || false,
+            sender: senderData // Keep full sender object for MessageBubble
+          };
+        });
+        
+        // Process messages with decryption
+        const processedMessages = await processMessages(transformedMessages, 'student', chatId, user.id, selectedUser?.id);
+        
+        setMessages(processedMessages);
+      } catch (messageError) {
+        console.error('Error loading messages directly:', messageError);
+      }
     } finally {
       setLoading(false);
     }
@@ -203,50 +269,31 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
             <Typography>Loading messages...</Typography>
           </Box>
         ) : (
-          <List>
+          <Box sx={{ p: 1 }}>
             {messages.map((message, index) => (
-              <ListItem key={index} sx={{ 
-                flexDirection: message.sender._id === user.id ? 'row-reverse' : 'row',
-                alignItems: 'flex-start'
-              }}>
-                <Avatar sx={{ 
-                  mr: message.sender._id === user.id ? 0 : 1,
-                  ml: message.sender._id === user.id ? 1 : 0,
-                  width: 32,
-                  height: 32
-                }}>
-                  {message.sender.firstName?.[0]}
-                </Avatar>
-                <Paper sx={{
-                  p: 1.5,
-                  maxWidth: '70%',
-                  bgcolor: message.sender._id === user.id ? 'primary.main' : 'grey.100',
-                  color: message.sender._id === user.id ? 'white' : 'text.primary',
-                  borderRadius: 2
-                }}>
-                  <Typography variant="body2">
-                    {message.content}
-                  </Typography>
-                  <Typography variant="caption" sx={{ 
-                    opacity: 0.7,
-                    display: 'block',
-                    mt: 0.5
-                  }}>
-                    {new Date(message.timestamp).toLocaleTimeString()}
-                  </Typography>
-                </Paper>
-              </ListItem>
+              <MessageBubble
+                key={index}
+                message={{
+                  ...message,
+                  content: decryptMessage(message, 'student'),
+                  type: message.sender._id === user.id ? 'sent' : 'received',
+                  senderName: `${message.sender.firstName} ${message.sender.lastName}`,
+                }}
+                isOwnMessage={message.sender._id === user.id}
+                showAvatar={true}
+                showSenderName={false}
+              />
             ))}
             {isTyping && (
-              <ListItem>
-                <Avatar sx={{ mr: 1, width: 32, height: 32 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1 }}>
+                <Avatar sx={{ width: 32, height: 32 }}>
                   {selectedUser?.firstName?.[0]}
                 </Avatar>
                 <Chip label="typing..." size="small" />
-              </ListItem>
+              </Box>
             )}
             <div ref={messagesEndRef} />
-          </List>
+          </Box>
         )}
       </Box>
 

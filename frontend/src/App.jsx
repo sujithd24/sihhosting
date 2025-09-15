@@ -16,6 +16,7 @@ import AdminEvents from './components/admin/AdminEvents';
 import AdminAnalytics from './components/admin/AdminAnalytics';
 import AdminScholarships from './components/admin/AdminScholarships';
 import AdminFreelancing from './components/admin/AdminFreelancing';
+import AdminDataImport from './components/admin/AdminDataImport';
 import AlumniDashboard from './components/alumni/AlumniDashboard';
 import AlumniProfile from './components/alumni/AlumniProfile';
 import AlumniPods from './components/alumni/AlumniPods';
@@ -24,9 +25,11 @@ import AlumniCredits from './components/alumni/AlumniCredits';
 import AlumniEvents from './components/alumni/AlumniEvents';
 import AlumniChat from './components/alumni/AlumniChat';
 import AlumniFreelancing from './components/alumni/AlumniFreelancing';
+import AlumniExperiences from './components/alumni/AlumniExperiences';
 import StudentDashboard from './components/student/StudentDashboard';
 import StudentProfile from './components/student/StudentProfile';
 import StudentConnect from './components/student/StudentConnect';
+import StudentChat from './components/student/StudentChat';
 import StudentMentorBot from './components/student/StudentMentorBot';
 import StudentProjects from './components/student/StudentProjects';
 import StudentEvents from './components/student/StudentEvents';
@@ -118,7 +121,7 @@ function App() {
               } 
             />
             <Route 
-              path="/admin/chat" 
+              path={ROUTES.ADMIN_CHAT} 
               element={
                 <AdminRoute>
                   <AdminChat />
@@ -162,6 +165,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminFreelancing />
+                </AdminRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.ADMIN_DATA_IMPORT} 
+              element={
+                <AdminRoute>
+                  <AdminDataImport />
                 </AdminRoute>
               } 
             />
@@ -231,6 +242,14 @@ function App() {
                 </AlumniRoute>
               } 
             />
+            <Route 
+              path={ROUTES.ALUMNI_EXPERIENCES} 
+              element={
+                <AlumniRoute>
+                  <AlumniExperiences />
+                </AlumniRoute>
+              } 
+            />
 
             {/* Student Routes */}
             <Route 
@@ -254,6 +273,14 @@ function App() {
               element={
                 <StudentRoute>
                   <StudentConnect />
+                </StudentRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.STUDENT_CHAT} 
+              element={
+                <StudentRoute>
+                  <StudentChat />
                 </StudentRoute>
               } 
             />

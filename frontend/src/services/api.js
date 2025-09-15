@@ -66,6 +66,9 @@ export const usersAPI = {
   // Create new user
   createUser: (userData) => api.post('/users', userData),
   
+  // Bulk create users
+  createUsersBulk: (usersData) => api.post('/users/bulk', { users: usersData }),
+  
   // Update user
   updateUser: (id, userData) => api.put(`/users/${id}`, userData),
   
@@ -329,6 +332,36 @@ export const mentorBotAPI = {
   
   // Get user's questions
   getUserQuestions: () => api.get('/mentor-bot/user-questions'),
+  
+  // Get most asked questions
+  getMostAskedQuestions: () => api.get('/mentor-bot/most-asked'),
+  
+  // Get active alumni suggestions
+  getActiveAlumni: (params) => api.get('/mentor-bot/active-alumni', { params }),
+};
+
+// Experiences API
+export const experiencesAPI = {
+  // Get all experiences
+  getExperiences: (params) => api.get('/experiences', { params }),
+  
+  // Get experience by ID
+  getExperienceById: (id) => api.get(`/experiences/${id}`),
+  
+  // Create new experience
+  createExperience: (experienceData) => api.post('/experiences', experienceData),
+  
+  // Update experience
+  updateExperience: (id, experienceData) => api.put(`/experiences/${id}`, experienceData),
+  
+  // Delete experience
+  deleteExperience: (id) => api.delete(`/experiences/${id}`),
+  
+  // Get experiences by category
+  getExperiencesByCategory: (category) => api.get(`/experiences/category/${category}`),
+  
+  // Get experiences by author
+  getExperiencesByAuthor: (authorId) => api.get(`/experiences/author/${authorId}`),
 };
 
 export default api;

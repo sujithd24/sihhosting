@@ -864,6 +864,37 @@ const blockedUserSchema = new mongoose.Schema({
 
 const BlockedUser = mongoose.model('BlockedUser', blockedUserSchema);
 
+// Experience Schema
+const experienceSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  category: { 
+    type: String, 
+    required: true,
+    enum: ['internship', 'fulltime', 'freelance', 'startup', 'research', 'volunteer', 'other']
+  },
+  company: { type: String, required: true },
+  position: { type: String, required: true },
+  experience: { type: String, required: true },
+  challenges: { type: String },
+  learnings: { type: String },
+  advice: { type: String },
+  rating: { type: Number, min: 1, max: 5, default: 5 },
+  location: { type: String },
+  duration: { type: String },
+  skills: [{ type: String }],
+  tags: [{ type: String }],
+  author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  authorName: { type: String, required: true },
+  authorEmail: { type: String, required: true },
+  authorRole: { type: String, required: true },
+  likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  views: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const Experience = mongoose.model('Experience', experienceSchema);
+
 // Middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
@@ -1139,6 +1170,105 @@ app.post('/api/users', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Create user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Bulk create users from data import
+app.post('/api/users/bulk', authenticateToken, async (req, res) => {
+  try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const { users } = req.body;
+
+    if (!Array.isArray(users) || users.length === 0) {
+      return res.status(400).json({ message: 'Users array is required and cannot be empty' });
+    }
+
+    const results = {
+      successful: [],
+      failed: [],
+      total: users.length
+    };
+
+    // Process each user
+    for (let i = 0; i < users.length; i++) {
+      const userData = users[i];
+      
+      try {
+        // Validate required fields
+        if (!userData.firstName || !userData.lastName || !userData.email || !userData.role) {
+          throw new Error('Missing required fields: firstName, lastName, email, and role are required');
+        }
+
+        // Validate email format
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(userData.email)) {
+          throw new Error('Invalid email format');
+        }
+
+        // Check if user already exists
+        const existingUser = await User.findOne({ email: userData.email });
+        if (existingUser) {
+          throw new Error('User with this email already exists');
+        }
+
+        // Hash password (use default password if not provided)
+        const password = userData.password || 'defaultPassword123';
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Create new user
+        const newUser = new User({
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          email: userData.email,
+          password: hashedPassword,
+          role: userData.role,
+          status: userData.status || 'active',
+          company: userData.company || '',
+          position: userData.position || '',
+          batch: userData.batch || '',
+          phone: userData.phone || '',
+          major: userData.major || '',
+          gpa: userData.gpa || '',
+          interests: userData.interests || [],
+          bio: userData.bio || '',
+          location: userData.location || '',
+          skills: userData.skills || [],
+          linkedin: userData.linkedin || '',
+          github: userData.github || ''
+        });
+
+        await newUser.save();
+
+        // Return user without password
+        const userResponse = { ...newUser.toObject() };
+        delete userResponse.password;
+
+        results.successful.push({
+          index: i,
+          user: userResponse
+        });
+
+      } catch (error) {
+        results.failed.push({
+          index: i,
+          email: userData.email || 'unknown',
+          error: error.message
+        });
+      }
+    }
+
+    res.status(201).json({
+      message: `Bulk user creation completed: ${results.successful.length} successful, ${results.failed.length} failed`,
+      results
+    });
+
+  } catch (error) {
+    console.error('Bulk create users error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -3492,6 +3622,191 @@ app.get('/api/chat/pinned', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Get pinned chats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Experiences API endpoints
+app.get('/api/experiences', authenticateToken, async (req, res) => {
+  try {
+    const { category, author, limit = 20, skip = 0 } = req.query;
+    
+    let query = {};
+    if (category && category !== 'all') {
+      query.category = category;
+    }
+    if (author) {
+      query.author = author;
+    }
+    
+    const experiences = await Experience.find(query)
+      .sort({ createdAt: -1 })
+      .limit(parseInt(limit))
+      .skip(parseInt(skip))
+      .populate('author', 'firstName lastName email');
+    
+    res.json({
+      success: true,
+      experiences
+    });
+  } catch (error) {
+    console.error('Get experiences error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/experiences/:id', authenticateToken, async (req, res) => {
+  try {
+    const experience = await Experience.findById(req.params.id)
+      .populate('author', 'firstName lastName email');
+    
+    if (!experience) {
+      return res.status(404).json({ message: 'Experience not found' });
+    }
+    
+    // Increment view count
+    await Experience.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } });
+    
+    res.json({
+      success: true,
+      experience
+    });
+  } catch (error) {
+    console.error('Get experience error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/experiences', authenticateToken, async (req, res) => {
+  try {
+    const experienceData = {
+      ...req.body,
+      author: req.user.id,
+      authorName: `${req.user.firstName} ${req.user.lastName}`,
+      authorEmail: req.user.email,
+      authorRole: req.user.role
+    };
+    
+    const experience = new Experience(experienceData);
+    await experience.save();
+    
+    res.status(201).json({
+      success: true,
+      message: 'Experience created successfully',
+      experience
+    });
+  } catch (error) {
+    console.error('Create experience error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.put('/api/experiences/:id', authenticateToken, async (req, res) => {
+  try {
+    const experience = await Experience.findById(req.params.id);
+    
+    if (!experience) {
+      return res.status(404).json({ message: 'Experience not found' });
+    }
+    
+    // Check if user is the author
+    if (experience.author.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const updatedExperience = await Experience.findByIdAndUpdate(
+      req.params.id,
+      { ...req.body, updatedAt: new Date() },
+      { new: true }
+    );
+    
+    res.json({
+      success: true,
+      message: 'Experience updated successfully',
+      experience: updatedExperience
+    });
+  } catch (error) {
+    console.error('Update experience error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.delete('/api/experiences/:id', authenticateToken, async (req, res) => {
+  try {
+    const experience = await Experience.findById(req.params.id);
+    
+    if (!experience) {
+      return res.status(404).json({ message: 'Experience not found' });
+    }
+    
+    // Check if user is the author
+    if (experience.author.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    await Experience.findByIdAndDelete(req.params.id);
+    
+    res.json({
+      success: true,
+      message: 'Experience deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete experience error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Enhanced Mentor Bot API endpoints
+app.get('/api/mentor-bot/most-asked', authenticateToken, async (req, res) => {
+  try {
+    // This would typically come from a questions collection
+    // For now, we'll return some sample data
+    const mostAskedQuestions = [
+      { text: "How do I prepare for technical interviews?", count: 45 },
+      { text: "What programming languages should I learn?", count: 38 },
+      { text: "How to build a strong portfolio?", count: 32 },
+      { text: "Career advice for software engineering", count: 28 },
+      { text: "How to get internship opportunities?", count: 25 },
+      { text: "What are the best practices for coding?", count: 22 },
+      { text: "How to network with professionals?", count: 20 },
+      { text: "What skills are in demand?", count: 18 }
+    ];
+    
+    res.json({
+      success: true,
+      questions: mostAskedQuestions
+    });
+  } catch (error) {
+    console.error('Get most asked questions error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/mentor-bot/active-alumni', authenticateToken, async (req, res) => {
+  try {
+    const { limit = 5 } = req.query;
+    
+    // Get alumni sorted by credits and activity
+    const activeAlumni = await User.find({ 
+      role: 'alumni', 
+      status: 'active' 
+    })
+    .sort({ credits: -1, updatedAt: -1 })
+    .limit(parseInt(limit))
+    .select('firstName lastName email company position credits level');
+    
+    // Add calculated level based on credits
+    const alumniWithLevels = activeAlumni.map(alumnus => ({
+      ...alumnus.toObject(),
+      level: Math.floor((alumnus.credits || 0) / 100) + 1
+    }));
+    
+    res.json({
+      success: true,
+      alumni: alumniWithLevels
+    });
+  } catch (error) {
+    console.error('Get active alumni error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

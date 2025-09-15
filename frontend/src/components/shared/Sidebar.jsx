@@ -25,6 +25,8 @@ import {
   Assignment as AssignmentIcon,
   ConnectWithoutContact as ConnectIcon,
   SmartToy as MentorBotIcon,
+  CloudUpload as DataImportIcon,
+  Book as ExperiencesIcon,
   ExpandLess,
   ExpandMore,
   Logout as LogoutIcon,
@@ -87,6 +89,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             path: ROUTES.ADMIN_USERS,
           },
           {
+            key: 'chat',
+            text: 'Messages',
+            icon: <ChatIcon />,
+            path: ROUTES.ADMIN_CHAT,
+          },
+          {
             key: 'events',
             text: 'Events',
             icon: <EventIcon />,
@@ -97,6 +105,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             text: 'Analytics',
             icon: <AnalyticsIcon />,
             path: ROUTES.ADMIN_ANALYTICS,
+          },
+          {
+            key: 'data-import',
+            text: 'Data Import',
+            icon: <DataImportIcon />,
+            path: ROUTES.ADMIN_DATA_IMPORT,
           },
           {
             key: 'scholarships',
@@ -145,6 +159,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             path: ROUTES.ALUMNI_CREDITS,
           },
           {
+            key: 'experiences',
+            text: 'Experiences',
+            icon: <ExperiencesIcon />,
+            path: ROUTES.ALUMNI_EXPERIENCES,
+          },
+          {
             key: 'events',
             text: 'Events',
             icon: <EventIcon />,
@@ -183,6 +203,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             text: 'Connect',
             icon: <ConnectIcon />,
             path: ROUTES.STUDENT_CONNECT,
+          },
+          {
+            key: 'chat',
+            text: 'Messages',
+            icon: <ChatIcon />,
+            path: ROUTES.STUDENT_CHAT,
           },
           {
             key: 'mentor-bot',
