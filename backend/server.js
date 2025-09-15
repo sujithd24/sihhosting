@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const nodemailer = require('nodemailer');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
@@ -21,6 +22,17 @@ const JWT_SECRET = process.env.JWT_SECRET || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVC
 // Middleware
 app.use(cors());
 app.use(express.json());
+// Email transporter (configure SMTP via environment variables)
+const mailTransporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || 'smtp.gmail.com',
+  port: Number(process.env.SMTP_PORT || 587),
+  secure: false,
+  auth: process.env.SMTP_USER && process.env.SMTP_PASS ? {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  } : undefined,
+});
+
 
 // MongoDB connection
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -422,6 +434,7 @@ const MentorQuestionSchema = new mongoose.Schema({
   confidence: { type: Number, default: 0 },
   needsEscalation: { type: Boolean, default: false },
   escalatedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  suggestedAlumni: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   status: { type: String, enum: ['pending', 'answered', 'escalated'], default: 'pending' },
   createdAt: { type: Date, default: Date.now }
 });
@@ -505,6 +518,16 @@ const projectApplicationSchema = new mongoose.Schema({
 
 const ProjectApplication = mongoose.model('ProjectApplication', projectApplicationSchema);
 
+// Project Progress Schema (student updates with optional image)
+const projectProgressSchema = new mongoose.Schema({
+  project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  text: { type: String, default: '' },
+  imageUrl: { type: String },
+  createdAt: { type: Date, default: Date.now }
+});
+const ProjectProgress = mongoose.model('ProjectProgress', projectProgressSchema);
+
 // Scholarship Schema
 const scholarshipSchema = new mongoose.Schema({
   student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -528,6 +551,34 @@ const alumniContributionSchema = new mongoose.Schema({
 });
 
 const AlumniContribution = mongoose.model('AlumniContribution', alumniContributionSchema);
+
+// Funding Request Schema (Student requests for funding)
+const fundingRequestSchema = new mongoose.Schema({
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  amountNeeded: { type: Number, required: true },
+  reason: { type: String, required: true },
+  fulfilledAmount: { type: Number, default: 0 },
+  status: { type: String, enum: ['open', 'funded', 'closed'], default: 'open' },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const FundingRequest = mongoose.model('FundingRequest', fundingRequestSchema);
+
+// Funding Contribution Schema (Alumni contributions to a request)
+const fundingContributionSchema = new mongoose.Schema({
+  request: { type: mongoose.Schema.Types.ObjectId, ref: 'FundingRequest', required: true },
+  alumni: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  amount: { type: Number, required: true },
+  createdAt: { type: Date, default: Date.now }
+});
+
+const FundingContribution = mongoose.model('FundingContribution', fundingContributionSchema);
+
+// Stripe setup
+const Stripe = require('stripe');
+const stripe = Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_123');
 
 // Freelancer Profile Schema
 const freelancerProfileSchema = new mongoose.Schema({
@@ -590,11 +641,41 @@ const podSchema = new mongoose.Schema({
   members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   status: { type: String, enum: ['active', 'inactive', 'full'], default: 'active' },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // Associated group chat for this pod
+  chat: { type: mongoose.Schema.Types.ObjectId, ref: 'Chat' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 });
 
 const Pod = mongoose.model('Pod', podSchema);
+
+// Mentorship Schema (Alumni mentors specific students; optional pod association)
+const mentorshipSchema = new mongoose.Schema({
+  mentor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  pod: { type: mongoose.Schema.Types.ObjectId, ref: 'Pod' },
+  createdAt: { type: Date, default: Date.now },
+});
+mentorshipSchema.index({ mentor: 1, student: 1 }, { unique: true });
+const Mentorship = mongoose.model('Mentorship', mentorshipSchema);
+
+// Mentor settings (per-mentor overrides)
+const mentorSettingsSchema = new mongoose.Schema({
+  mentor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true, required: true },
+  menteeLimit: { type: Number, default: 5 },
+});
+const MentorSettings = mongoose.model('MentorSettings', mentorSettingsSchema);
+
+// Mentorship Requests (student -> alumni)
+const mentorshipRequestSchema = new mongoose.Schema({
+  alumni: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  message: { type: String },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+  createdAt: { type: Date, default: Date.now },
+});
+mentorshipRequestSchema.index({ alumni: 1, student: 1 }, { unique: true });
+const MentorshipRequest = mongoose.model('MentorshipRequest', mentorshipRequestSchema);
 
 // Credits Schema
 const creditsSchema = new mongoose.Schema({
@@ -1073,7 +1154,7 @@ app.post('/api/auth/signup', async (req, res) => {
 // Users API
 app.get('/api/users', authenticateToken, async (req, res) => {
   try {
-    const { search, role, status, limit = 10, page = 1 } = req.query;
+    const { search, role, status, batch, limit = 10, page = 1 } = req.query;
     
     let query = {};
     
@@ -1086,6 +1167,7 @@ app.get('/api/users', authenticateToken, async (req, res) => {
     }
     
     if (role) query.role = role;
+    if (batch) query.batch = batch;
     if (status) query.status = status;
 
     const users = await User.find(query)
@@ -1701,6 +1783,38 @@ app.get('/api/credits/transactions', authenticateToken, async (req, res) => {
   }
 });
 
+// Credits by month for charting (last 6 months)
+app.get('/api/credits/by-month', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const start = new Date();
+    start.setMonth(start.getMonth() - 5, 1);
+    start.setHours(0,0,0,0);
+
+    const data = await CreditTransaction.aggregate([
+      { $match: { user: new mongoose.Types.ObjectId(userId), createdAt: { $gte: start } } },
+      { $group: { _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } }, credits: { $sum: '$amount' } } },
+      { $sort: { '_id.year': 1, '_id.month': 1 } }
+    ]);
+
+    // Normalize to last 6 months
+    const result = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const y = dt.getFullYear();
+      const m = dt.getMonth() + 1;
+      const found = data.find(d => d._id.year === y && d._id.month === m);
+      result.push({ month: `${y}-${String(m).padStart(2,'0')}`, credits: found ? found.credits : 0 });
+    }
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    console.error('Credits by month error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get user's registered events
 app.get('/api/events/my-events', authenticateToken, async (req, res) => {
   try {
@@ -1917,6 +2031,25 @@ app.post('/api/events/:id/register', authenticateToken, async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
+// Update event participation (mark attended/not-attended)
+app.post('/api/events/:id/participation', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId, attended } = req.body || {};
+    if (req.user.role !== 'admin') return res.status(403).json({ message: 'Admin only' });
+    if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: 'Invalid IDs' });
+    }
+    const registration = await EventRegistration.findOne({ user: userId, event: id });
+    if (!registration) return res.status(404).json({ message: 'Registration not found' });
+    registration.attended = !!attended;
+    await registration.save();
+    res.json({ success: true, registration });
+  } catch (error) {
+    console.error('Update participation error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
 
 app.post('/api/events/:id/unregister', authenticateToken, async (req, res) => {
   try {
@@ -1988,13 +2121,57 @@ app.get('/api/events/:id/registration-status', authenticateToken, async (req, re
 app.post('/api/events/:id/remind', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    
-    // In a real application, you would send actual notifications here
-    // For now, we'll just return success
-    
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid event ID' });
+    }
+
+    const event = await Event.findById(id);
+    if (!event) {
+      return res.status(404).json({ message: 'Event not found' });
+    }
+
+    // Find registrants
+    const registrations = await EventRegistration.find({ event: id, status: 'registered' })
+      .populate('user', 'firstName lastName email');
+
+    const recipientEmails = registrations
+      .map(r => r.user?.email)
+      .filter(Boolean);
+
+    if (recipientEmails.length === 0) {
+      return res.json({ success: true, message: 'No registered users to remind' });
+    }
+
+    const subject = `Reminder: ${event.title} on ${new Date(event.date).toLocaleString()}`;
+    const text = `Hello,
+
+This is a friendly reminder for the event "${event.title}" scheduled on ${new Date(event.date).toLocaleString()} at ${event.location || 'the specified venue'}.
+
+Description: ${event.description || 'N/A'}
+
+Thank you,
+Admin Team`;
+
+    // Send emails (best-effort)
+    try {
+      await mailTransporter.sendMail({
+        from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@example.com',
+        to: recipientEmails.join(','),
+        subject,
+        text,
+      });
+    } catch (mailError) {
+      console.error('Email sending failed:', mailError);
+      // Continue; don't block response
+    }
+
     res.json({
       success: true,
-      message: 'Reminder sent successfully'
+      message: `Reminder processed for ${recipientEmails.length} registrants`
     });
   } catch (error) {
     console.error('Send reminder error:', error);
@@ -2304,11 +2481,7 @@ app.get('/api/projects', authenticateToken, async (req, res) => {
 
 app.post('/api/projects', authenticateToken, async (req, res) => {
   try {
-    const projectData = {
-      ...req.body,
-      createdBy: req.user.id
-    };
-
+    const projectData = { ...req.body, createdBy: req.user.id };
     const project = await Project.create(projectData);
     await project.populate('createdBy', 'firstName lastName email');
 
@@ -2322,10 +2495,19 @@ app.post('/api/projects', authenticateToken, async (req, res) => {
       project._id
     );
 
-    res.status(201).json({
-      success: true,
-      project
-    });
+    // Sync project required skills to pods
+    if (Array.isArray(project.skills) && project.skills.length > 0) {
+      try {
+        await Pod.updateMany(
+          { status: 'active' },
+          { $addToSet: { skills: { $each: project.skills } } }
+        );
+      } catch (podErr) {
+        console.warn('Pod sync warning:', podErr.message);
+      }
+    }
+
+    res.status(201).json({ success: true, project });
   } catch (error) {
     console.error('Create project error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -2496,6 +2678,57 @@ app.patch('/api/project-applications/:id/status', authenticateToken, async (req,
   }
 });
 
+// Student posts project progress (with optional base64 image)
+app.post('/api/projects/:projectId/progress', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'student') return res.status(403).json({ message: 'Only students can post progress' });
+    const { projectId } = req.params;
+    const { text, imageBase64 } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+
+    const project = await Project.findById(projectId);
+    if (!project) return res.status(404).json({ message: 'Project not found' });
+
+    const approved = await ProjectApplication.findOne({ project: projectId, student: req.user.id, status: 'approved' });
+    if (!approved) return res.status(400).json({ message: 'You must be approved to post progress' });
+
+    const imageUrl = imageBase64 ? `data:image/*;base64,${imageBase64}` : undefined;
+    const progress = await ProjectProgress.create({ project: projectId, student: req.user.id, text: text || '', imageUrl });
+    res.status(201).json({ success: true, progress });
+  } catch (error) {
+    console.error('Create project progress error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// List project progress (owner alumni, admin, or approved student)
+app.get('/api/projects/:projectId/progress', authenticateToken, async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({ message: 'Invalid project ID' });
+    }
+    const project = await Project.findById(projectId);
+    if (!project) return res.status(404).json({ message: 'Project not found' });
+
+    if (project.createdBy.toString() !== req.user.id && req.user.role !== 'admin') {
+      const approved = await ProjectApplication.findOne({ project: projectId, student: req.user.id, status: 'approved' });
+      if (!approved) return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    const items = await ProjectProgress.find({ project: projectId })
+      .populate('student', 'firstName lastName email')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, progress: items });
+  } catch (error) {
+    console.error('List project progress error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Scholarships API
 app.get('/api/scholarships', authenticateToken, async (req, res) => {
   try {
@@ -2596,6 +2829,195 @@ app.get('/api/alumni-contributions', authenticateToken, async (req, res) => {
   }
 });
 
+// Funding Requests (Student) and Contributions (Alumni)
+app.post('/api/funding/requests', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'student') return res.status(403).json({ message: 'Only students can create funding requests' });
+    const { amountNeeded, reason } = req.body || {};
+    if (!amountNeeded || !reason) return res.status(400).json({ message: 'amountNeeded and reason are required' });
+    const request = await FundingRequest.create({ student: req.user.id, amountNeeded, reason });
+
+    // Notify alumni (simple broadcast notification)
+    const alumniUsers = await User.find({ role: 'alumni', status: 'active' }).select('_id');
+    const notifications = alumniUsers.map(a => ({
+      user: a._id,
+      type: 'fund_request',
+      title: 'New Funding Request',
+      message: `${req.user.email} requested funding: ${reason}`,
+      data: { requestId: request._id, amountNeeded }
+    }));
+    if (notifications.length) {
+      await Notification.insertMany(notifications);
+    }
+
+    res.json({ success: true, request });
+  } catch (error) {
+    console.error('Create funding request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/funding/requests', authenticateToken, async (req, res) => {
+  try {
+    const { status } = req.query || {};
+    const query = {};
+    if (status) query.status = status;
+    const requests = await FundingRequest.find(query).populate('student', 'firstName lastName email batch');
+    res.json({ success: true, requests });
+  } catch (error) {
+    console.error('List funding requests error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/funding/requests/:id/contribute', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') return res.status(403).json({ message: 'Only alumni/admin can contribute' });
+    const { id } = req.params;
+    const { amount } = req.body || {};
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ message: 'Invalid request ID' });
+    if (!amount || amount <= 0) return res.status(400).json({ message: 'Valid amount required' });
+    const request = await FundingRequest.findById(id);
+    if (!request) return res.status(404).json({ message: 'Funding request not found' });
+    if (request.status !== 'open') return res.status(400).json({ message: 'Request is not open' });
+
+    const contribution = await FundingContribution.create({
+      request: request._id,
+      alumni: req.user.id,
+      student: request.student,
+      amount,
+    });
+
+    request.fulfilledAmount += amount;
+    if (request.fulfilledAmount >= request.amountNeeded) request.status = 'funded';
+    request.updatedAt = new Date();
+    await request.save();
+
+    // Emit realtime update
+    io.emit('funding_update', { requestId: request._id.toString(), fulfilledAmount: request.fulfilledAmount, status: request.status });
+
+    res.json({ success: true, request, contribution });
+  } catch (error) {
+    console.error('Contribute funding error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/funding/analytics', authenticateToken, async (req, res) => {
+  try {
+    const totalNeededAgg = await FundingRequest.aggregate([{ $group: { _id: null, totalNeeded: { $sum: '$amountNeeded' }, totalFulfilled: { $sum: '$fulfilledAmount' } } }]);
+    const totals = totalNeededAgg[0] || { totalNeeded: 0, totalFulfilled: 0 };
+    const byStatus = await FundingRequest.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
+    res.json({ success: true, ...totals, byStatus });
+  } catch (error) {
+    console.error('Funding analytics error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/funding/students/:id/history', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ message: 'Invalid student ID' });
+    // All requests and contributions for a student
+    const requests = await FundingRequest.find({ student: id }).sort({ createdAt: -1 });
+    const contributions = await FundingContribution.find({ student: id }).populate('alumni', 'firstName lastName email').sort({ createdAt: -1 });
+    res.json({ success: true, requests, contributions });
+  } catch (error) {
+    console.error('Funding history error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Stripe checkout for funding contributions
+app.post('/api/funding/requests/:id/checkout', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { amount } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ message: 'Invalid request ID' });
+    const request = await FundingRequest.findById(id).populate('student', 'firstName lastName email');
+    if (!request) return res.status(404).json({ message: 'Funding request not found' });
+    if (!amount || amount <= 0) return res.status(400).json({ message: 'Valid amount required' });
+
+    const currency = (process.env.STRIPE_CURRENCY || 'inr').toLowerCase();
+
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      payment_method_types: ['card'],
+      line_items: [{
+        price_data: {
+          currency,
+          product_data: { name: `Funding for ${request.student.firstName} ${request.student.lastName}`, description: request.reason },
+          unit_amount: Math.round(Number(amount) * 100),
+        },
+        quantity: 1,
+      }],
+      metadata: {
+        requestId: request._id.toString(),
+        studentId: request.student._id.toString(),
+        alumniId: req.user.id,
+        type: 'funding_contribution'
+      },
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/?funding=success`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/?funding=cancel`,
+    });
+
+    res.json({ success: true, url: session.url, sessionId: session.id });
+  } catch (error) {
+    console.error('Create Stripe checkout session error:', error?.raw?.message || error.message || error);
+    console.error('Full error object:', JSON.stringify(error, null, 2));
+    res.status(500).json({ message: error?.raw?.message || error.message || 'Server error' });
+  }
+});
+
+// Stripe webhook to confirm payment and record contribution
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  const sig = req.headers['stripe-signature'];
+  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  let event;
+
+  try {
+    if (endpointSecret) {
+      event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);
+    } else {
+      event = JSON.parse(req.body);
+    }
+  } catch (err) {
+    console.error('Stripe webhook signature verification failed.', err.message);
+    return res.status(400).send(`Webhook Error: ${err.message}`);
+  }
+
+  try {
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object;
+      const metadata = session.metadata || {};
+      if (metadata.type === 'funding_contribution') {
+        const requestId = metadata.requestId;
+        const studentId = metadata.studentId;
+        const alumniId = metadata.alumniId;
+        const amountPaid = session.amount_total / 100;
+
+        const request = await FundingRequest.findById(requestId);
+        if (request) {
+          await FundingContribution.create({ request: request._id, alumni: alumniId, student: studentId, amount: amountPaid });
+          request.fulfilledAmount += amountPaid;
+          if (request.fulfilledAmount >= request.amountNeeded) request.status = 'funded';
+          request.updatedAt = new Date();
+          await request.save();
+
+          io.emit('funding_update', { requestId: request._id.toString(), fulfilledAmount: request.fulfilledAmount, status: request.status });
+        }
+      }
+    }
+
+    res.status(200).json({ received: true });
+  } catch (e) {
+    console.error('Stripe webhook processing error:', e);
+    res.status(500).json({ message: 'Webhook processing failed' });
+  }
+});
+
 app.post('/api/alumni-contributions', authenticateToken, async (req, res) => {
   try {
     const contributionData = {
@@ -2641,6 +3063,31 @@ app.get('/api/freelancers', authenticateToken, async (req, res) => {
     });
       } catch (error) {
     console.error('Get freelancers error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Admin freelancing analytics
+app.get('/api/freelancers/analytics', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+
+    const completedCount = await FreelanceProject.countDocuments({ status: 'completed' });
+    const ongoingCount = await FreelanceProject.countDocuments({ status: 'in_progress' });
+    const totalProjects = await FreelanceProject.countDocuments();
+
+    // Members per project: count unique users per project from registrations or assignments
+    const perProject = await FreelanceProject.aggregate([
+      { $group: { _id: '$_id', members: { $addToSet: '$freelancer' }, doc: { $first: '$$ROOT' } } },
+      { $project: { _id: 1, title: '$doc.title', status: '$doc.status', budget: '$doc.budget', membersCount: { $size: '$members' } } },
+      { $sort: { title: 1 } }
+    ]);
+
+    res.json({ success: true, completedCount, ongoingCount, totalProjects, projects: perProject });
+  } catch (error) {
+    console.error('Freelancers analytics error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -2798,9 +3245,16 @@ app.post('/api/users/:userId/connect', authenticateToken, async (req, res) => {
   try {
     const requesterId = req.user.id;
     const targetUserId = req.params.userId;
+    console.log('[CONNECT] incoming request', { requesterId, targetUserId, body: req.body });
 
     if (requesterId === targetUserId) {
+      console.log('[CONNECT] rejected: self-connect');
       return res.status(400).json({ message: 'Cannot connect to yourself' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+      console.log('[CONNECT] rejected: invalid target id', targetUserId);
+      return res.status(400).json({ message: 'Invalid target user id' });
     }
 
     // Check if connection request already exists
@@ -2812,6 +3266,20 @@ app.post('/api/users/:userId/connect', authenticateToken, async (req, res) => {
     });
 
     if (existingRequest) {
+      console.log('[CONNECT] existing request', existingRequest._id, existingRequest.status);
+      // Idempotent behavior
+      if (existingRequest.status === 'accepted') {
+        return res.json({ success: true, message: 'You are already connected' });
+      }
+      if (existingRequest.status === 'pending') {
+        // If student re-sends to same target while pending, acknowledge
+        if (existingRequest.requester.toString() === requesterId && existingRequest.target.toString() === targetUserId) {
+          return res.json({ success: true, message: 'Connection request already pending' });
+        }
+        // If inverse pending exists (target already requested), inform awaiting approval
+        return res.json({ success: true, message: 'Awaiting approval from recipient' });
+      }
+      // For other statuses, block
       return res.status(400).json({ message: 'Connection request already exists' });
     }
 
@@ -2824,6 +3292,7 @@ app.post('/api/users/:userId/connect', authenticateToken, async (req, res) => {
     });
 
     await connectionRequest.save();
+    console.log('[CONNECT] created request', connectionRequest._id);
 
     // Send notification to target user
     const notification = new Notification({
@@ -2835,6 +3304,7 @@ app.post('/api/users/:userId/connect', authenticateToken, async (req, res) => {
     });
 
     await notification.save();
+    console.log('[CONNECT] notification created', notification._id);
 
     res.json({ success: true, message: 'Connection request sent' });
   } catch (error) {
@@ -2848,6 +3318,18 @@ app.post('/api/users/:userId/accept-connection', authenticateToken, async (req, 
   try {
     const accepterId = req.user.id;
     const requesterId = req.params.userId;
+
+    // Enforce mentee limit when accepter is alumni
+    if (req.user.role === 'alumni') {
+      const MENTEE_LIMIT = Number(process.env.MENTEE_LIMIT || 5);
+      // Count current connected students for this alumni
+      const currentConnections = await Connection.find({ user1: accepterId, status: 'connected' });
+      const studentIds = currentConnections.map(c => c.user2);
+      const countStudents = await User.countDocuments({ _id: { $in: studentIds }, role: 'student' });
+      if (countStudents >= MENTEE_LIMIT) {
+        return res.status(400).json({ message: `Mentee limit reached (${MENTEE_LIMIT}).` });
+      }
+    }
 
     // Find and update connection request
     const connectionRequest = await ConnectionRequest.findOneAndUpdate(
@@ -2945,6 +3427,49 @@ app.get('/api/users/connections', authenticateToken, async (req, res) => {
   }
 });
 
+// Remove a connection with a specific user
+app.delete('/api/users/connections/:userId', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const otherId = req.params.userId;
+    if (!mongoose.Types.ObjectId.isValid(otherId)) {
+      return res.status(400).json({ message: 'Invalid user id' });
+    }
+    // Remove only the two symmetric connection docs for these users
+    const condA = { user1: userId, user2: otherId, status: 'connected' };
+    const condB = { user1: otherId, user2: userId, status: 'connected' };
+    const delA = await Connection.deleteOne(condA);
+    const delB = await Connection.deleteOne(condB);
+    // Optionally remove pending requests between the two
+    await ConnectionRequest.deleteMany({
+      $or: [
+        { requester: userId, target: otherId },
+        { requester: otherId, target: userId }
+      ]
+    });
+    const removed = (delA?.deletedCount || 0) + (delB?.deletedCount || 0);
+    res.json({ success: true, removed });
+  } catch (error) {
+    console.error('Remove connection error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get connection requests (pending) for current user
+app.get('/api/users/connection-requests', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const pendingReceived = await ConnectionRequest.find({ target: userId, status: 'pending' })
+      .populate('requester', 'firstName lastName email batch');
+    const pendingSent = await ConnectionRequest.find({ requester: userId, status: 'pending' })
+      .populate('target', 'firstName lastName email batch');
+    res.json({ success: true, pendingReceived, pendingSent });
+  } catch (error) {
+    console.error('Get connection requests error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get user's notifications
 app.get('/api/users/notifications', authenticateToken, async (req, res) => {
   try {
@@ -2957,6 +3482,30 @@ app.get('/api/users/notifications', authenticateToken, async (req, res) => {
     res.json({ success: true, notifications });
   } catch (error) {
     console.error('Get notifications error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Admin: send generic email notification
+app.post('/api/admin/notify-email', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin role required.' });
+    }
+    const { to, subject, text, html } = req.body || {};
+    if (!to || !subject || (!text && !html)) {
+      return res.status(400).json({ message: 'Fields required: to, subject, and text or html' });
+    }
+    await mailTransporter.sendMail({
+      from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@example.com',
+      to: Array.isArray(to) ? to.join(',') : to,
+      subject,
+      text,
+      html,
+    });
+    res.json({ success: true, message: 'Email sent' });
+  } catch (error) {
+    console.error('Admin notify email error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -2994,37 +3543,166 @@ app.post('/api/mentor-bot/ask', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'Question is required' });
     }
 
-    // Simple AI response logic (in a real app, you'd integrate with OpenAI, etc.)
-    const responses = [
-      "That's a great question! Based on my knowledge, I'd recommend focusing on the fundamentals first.",
-      "I understand your concern. Let me break this down into manageable steps for you.",
-      "This is a common challenge many students face. Here's what has worked for others in similar situations.",
-      "Excellent question! The key is to approach this systematically and not rush the process.",
-      "I can help you with that. Let me provide some practical advice based on best practices."
-    ];
+    // Extract keywords from the question for matching
+    const questionLower = question.toLowerCase();
+    const keywords = questionLower.split(/\s+/).filter(word => 
+      word.length > 3 && 
+      !['what', 'how', 'when', 'where', 'why', 'which', 'who', 'can', 'will', 'should', 'could', 'would'].includes(word)
+    );
 
-    const randomResponse = responses[Math.floor(Math.random() * responses.length)];
-    const confidence = Math.random() * 0.4 + 0.6; // 60-100% confidence
-    const needsEscalation = confidence < 0.7; // Escalate if confidence < 70%
+    // Search for relevant experiences
+    const relevantExperiences = await Experience.find({
+      $or: [
+        { title: { $regex: new RegExp(keywords.join('|'), 'i') } },
+        { experience: { $regex: new RegExp(keywords.join('|'), 'i') } },
+        { advice: { $regex: new RegExp(keywords.join('|'), 'i') } },
+        { learnings: { $regex: new RegExp(keywords.join('|'), 'i') } },
+        { skills: { $in: keywords } },
+        { tags: { $in: keywords } }
+      ]
+    })
+    .populate('author', 'firstName lastName company position level credits')
+    .sort({ views: -1, likes: -1, createdAt: -1 })
+    .limit(5);
+
+    let answer = '';
+    let confidence = 0.3; // Low confidence by default
+    let needsEscalation = true;
+    let suggestedAlumni = [];
+
+    if (relevantExperiences.length > 0) {
+      // Build answer from relevant experiences
+      const topExperience = relevantExperiences[0];
+      answer = `Based on alumni experiences, here's what I found:\n\n`;
+      
+      // Add the most relevant experience
+      answer += `**${topExperience.title}** (${topExperience.category})\n`;
+      answer += `*${topExperience.author.firstName} ${topExperience.author.lastName} at ${topExperience.company}*\n\n`;
+      
+      if (topExperience.advice) {
+        answer += `**Advice:** ${topExperience.advice}\n\n`;
+      }
+      
+      if (topExperience.learnings) {
+        answer += `**Key Learnings:** ${topExperience.learnings}\n\n`;
+      }
+      
+      if (topExperience.challenges) {
+        answer += `**Challenges Faced:** ${topExperience.challenges}\n\n`;
+      }
+
+      // Add other relevant experiences
+      if (relevantExperiences.length > 1) {
+        answer += `**Other relevant experiences:**\n`;
+        relevantExperiences.slice(1, 3).forEach(exp => {
+          answer += `• ${exp.title} by ${exp.author.firstName} ${exp.author.lastName}\n`;
+        });
+      }
+
+      confidence = 0.8; // High confidence when we have relevant experiences
+      needsEscalation = false;
+
+      // Suggest alumni for follow-up
+      suggestedAlumni = relevantExperiences.map(exp => ({
+        id: exp.author._id,
+        name: `${exp.author.firstName} ${exp.author.lastName}`,
+        company: exp.author.company,
+        position: exp.author.position,
+        level: exp.author.level || Math.floor((exp.author.credits || 0) / 100) + 1,
+        credits: exp.author.credits || 0
+      }));
+    } else {
+      // No relevant experiences found - suggest alumni based on skills
+      const suggestedAlumniList = await User.find({
+        role: 'alumni',
+        status: 'active',
+        $or: [
+          { skills: { $in: keywords } },
+          { position: { $regex: new RegExp(keywords.join('|'), 'i') } },
+          { company: { $regex: new RegExp(keywords.join('|'), 'i') } }
+        ]
+      })
+      .sort({ credits: -1, level: -1 })
+      .limit(3)
+      .select('firstName lastName company position skills level credits');
+
+      if (suggestedAlumniList.length > 0) {
+        answer = `I couldn't find specific experiences related to your question, but I can connect you with alumni who might have relevant expertise:\n\n`;
+        
+        suggestedAlumniList.forEach((alumnus, index) => {
+          answer += `${index + 1}. **${alumnus.firstName} ${alumnus.lastName}**\n`;
+          answer += `   - ${alumnus.position} at ${alumnus.company}\n`;
+          answer += `   - Skills: ${(alumnus.skills || []).join(', ')}\n`;
+          answer += `   - Level: ${alumnus.level || Math.floor((alumnus.credits || 0) / 100) + 1}\n\n`;
+        });
+
+        answer += `I recommend reaching out to these alumni for personalized guidance on your question.`;
+
+        suggestedAlumni = suggestedAlumniList.map(alumnus => ({
+          id: alumnus._id,
+          name: `${alumnus.firstName} ${alumnus.lastName}`,
+          company: alumnus.company,
+          position: alumnus.position,
+          level: alumnus.level || Math.floor((alumnus.credits || 0) / 100) + 1,
+          credits: alumnus.credits || 0,
+          skills: alumnus.skills || []
+        }));
+
+        confidence = 0.6;
+        needsEscalation = true;
+      } else {
+        // Fallback to generic response
+        const responses = [
+          "That's a great question! I don't have specific experiences to share on this topic, but I'd recommend focusing on the fundamentals first.",
+          "I understand your concern. This is a common challenge many students face. Let me connect you with some experienced alumni.",
+          "Excellent question! While I don't have specific experiences on this topic, I can help you find the right alumni to guide you.",
+          "This is an interesting question. I'd suggest reaching out to our alumni community for personalized insights on this topic."
+        ];
+
+        answer = responses[Math.floor(Math.random() * responses.length)];
+        confidence = 0.4;
+        needsEscalation = true;
+
+        // Get top alumni as fallback
+        const topAlumni = await User.find({
+          role: 'alumni',
+          status: 'active'
+        })
+        .sort({ credits: -1, level: -1 })
+        .limit(3)
+        .select('firstName lastName company position level credits');
+
+        suggestedAlumni = topAlumni.map(alumnus => ({
+          id: alumnus._id,
+          name: `${alumnus.firstName} ${alumnus.lastName}`,
+          company: alumnus.company,
+          position: alumnus.position,
+          level: alumnus.level || Math.floor((alumnus.credits || 0) / 100) + 1,
+          credits: alumnus.credits || 0
+        }));
+      }
+    }
 
     // Save question to database
     const questionRecord = new MentorQuestion({
       user: userId,
       question: question,
-      answer: randomResponse,
+      answer: answer,
       confidence: confidence,
       needsEscalation: needsEscalation,
-      status: 'answered'
+      status: 'answered',
+      suggestedAlumni: suggestedAlumni.map(alum => alum.id)
     });
 
     await questionRecord.save();
 
     res.json({
       success: true,
-      answer: randomResponse,
+      answer: answer,
       confidence: confidence,
       needsEscalation: needsEscalation,
-      questionId: questionRecord._id
+      questionId: questionRecord._id,
+      suggestedAlumni: suggestedAlumni
     });
   } catch (error) {
     console.error('MentorBot ask question error:', error);
@@ -3172,7 +3850,14 @@ app.post('/api/pods', authenticateToken, async (req, res) => {
       members: [req.user.id] // Creator is automatically a member
     };
 
-    const pod = await Pod.create(podData);
+    let pod = await Pod.create(podData);
+    // Create a group chat for the pod
+    const podChat = await Chat.create({
+      participants: [req.user.id],
+      messages: [],
+    });
+    pod.chat = podChat._id;
+    await pod.save();
     await pod.populate('createdBy', 'firstName lastName email');
     await pod.populate('members', 'firstName lastName email role');
 
@@ -3226,6 +3911,14 @@ app.post('/api/pods/:id/join', authenticateToken, async (req, res) => {
     }
     await pod.save();
 
+    // Also add user to the pod's chat participants if exists
+    if (pod.chat) {
+      await Chat.findByIdAndUpdate(pod.chat, {
+        $addToSet: { participants: req.user.id },
+        $set: { updatedAt: new Date() }
+      });
+    }
+
     // Award credits for joining pod
     await CreditsService.awardCredits(
       req.user.id,
@@ -3273,6 +3966,14 @@ app.post('/api/pods/:id/leave', authenticateToken, async (req, res) => {
     }
     await pod.save();
 
+    // Also remove user from pod chat participants if exists
+    if (pod.chat) {
+      await Chat.findByIdAndUpdate(pod.chat, {
+        $pull: { participants: req.user.id },
+        $set: { updatedAt: new Date() }
+      });
+    }
+
     await pod.populate('members', 'firstName lastName email role');
 
     res.json({
@@ -3290,6 +3991,7 @@ app.get('/api/pods/my-pods', authenticateToken, async (req, res) => {
     const pods = await Pod.find({ members: req.user.id })
       .populate('createdBy', 'firstName lastName email')
       .populate('members', 'firstName lastName email role')
+      .populate('chat')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -3302,7 +4004,224 @@ app.get('/api/pods/my-pods', authenticateToken, async (req, res) => {
   }
 });
 
+// Mentorship API
+// Set per-mentor mentee limit (can be overridden via env)
+const DEFAULT_MENTEE_LIMIT = parseInt(process.env.MENTEE_LIMIT || '5');
+
+async function getMentorLimit(mentorId) {
+  const settings = await MentorSettings.findOne({ mentor: mentorId });
+  return settings?.menteeLimit ?? DEFAULT_MENTEE_LIMIT;
+}
+
+// Add a student to mentor's study list (optionally link to a pod)
+app.post('/api/mentorships', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can mentor students' });
+    }
+    const { studentId, podId } = req.body || {};
+    if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
+      return res.status(400).json({ message: 'Valid studentId is required' });
+    }
+    if (podId && !mongoose.Types.ObjectId.isValid(podId)) {
+      return res.status(400).json({ message: 'Invalid podId' });
+    }
+
+    // Enforce mentee limit per mentor
+    const currentCount = await Mentorship.countDocuments({ mentor: req.user.id });
+    const limit = await getMentorLimit(req.user.id);
+    if (currentCount >= limit) {
+      return res.status(400).json({ message: `Mentee limit reached (${limit}).` });
+    }
+
+    // Create mentorship if not exists
+    const mentorship = await Mentorship.findOneAndUpdate(
+      { mentor: req.user.id, student: studentId },
+      { $setOnInsert: { mentor: req.user.id, student: studentId, pod: podId || undefined, createdAt: new Date() }, ...(podId ? { $set: { pod: podId } } : {}) },
+      { new: true, upsert: true }
+    ).populate('student', 'firstName lastName email').populate('pod', 'name');
+
+    res.status(201).json({ success: true, mentorship });
+  } catch (error) {
+    console.error('Create mentorship error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Remove a student from mentor's study list
+app.delete('/api/mentorships/:studentId', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can remove mentees' });
+    }
+    const { studentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(studentId)) {
+      return res.status(400).json({ message: 'Invalid studentId' });
+    }
+    await Mentorship.deleteOne({ mentor: req.user.id, student: studentId });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Delete mentorship error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get mentor's mentees and count
+app.get('/api/mentorships/my-mentees', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can view mentees' });
+    }
+    const mentees = await Mentorship.find({ mentor: req.user.id })
+      .populate('student', 'firstName lastName email batch')
+      .populate('pod', 'name');
+    const limit = await getMentorLimit(req.user.id);
+    res.json({ success: true, menteeCount: mentees.length, limit, mentees });
+  } catch (error) {
+    console.error('Get mentees error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Update mentee limit for the current mentor
+app.put('/api/mentorships/limit', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can update limits' });
+    }
+    let { limit } = req.body || {};
+    limit = parseInt(limit);
+    if (!Number.isFinite(limit) || limit < 1 || limit > 50) {
+      return res.status(400).json({ message: 'Limit must be between 1 and 50' });
+    }
+    const doc = await MentorSettings.findOneAndUpdate(
+      { mentor: req.user.id },
+      { $set: { mentor: req.user.id, menteeLimit: limit } },
+      { new: true, upsert: true }
+    );
+    res.json({ success: true, limit: doc.menteeLimit });
+  } catch (error) {
+    console.error('Update mentee limit error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Student requests mentorship from alumni
+app.post('/api/mentorships/request', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'student') {
+      return res.status(403).json({ message: 'Only students can request mentorship' });
+    }
+    const { alumniId, message } = req.body || {};
+    if (!alumniId || !mongoose.Types.ObjectId.isValid(alumniId)) {
+      return res.status(400).json({ message: 'Valid alumniId is required' });
+    }
+    const alumni = await User.findById(alumniId);
+    if (!alumni || alumni.role !== 'alumni') {
+      return res.status(400).json({ message: 'Target user is not an alumni' });
+    }
+    const reqDoc = await MentorshipRequest.findOneAndUpdate(
+      { alumni: alumniId, student: req.user.id },
+      { $setOnInsert: { alumni: alumniId, student: req.user.id, message: message || '' }, $set: { message: message || '' } },
+      { new: true, upsert: true }
+    );
+    res.status(201).json({ success: true, request: reqDoc });
+  } catch (error) {
+    console.error('Create mentorship request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Alumni views incoming mentorship requests
+app.get('/api/mentorships/requests', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can view requests' });
+    }
+    const requests = await MentorshipRequest.find({ alumni: req.user.id, status: 'pending' })
+      .populate('student', 'firstName lastName email batch');
+    res.json({ success: true, requests });
+  } catch (error) {
+    console.error('List mentorship requests error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Alumni accepts or rejects a mentorship request
+app.post('/api/mentorships/requests/:id/:action', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'alumni' && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only alumni/admin can act on requests' });
+    }
+    const { id, action } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ message: 'Invalid request id' });
+    const reqDoc = await MentorshipRequest.findById(id);
+    if (!reqDoc || reqDoc.alumni.toString() !== req.user.id) return res.status(404).json({ message: 'Request not found' });
+    if (reqDoc.status !== 'pending') return res.status(400).json({ message: 'Request already processed' });
+    if (!['accept', 'reject'].includes(action)) return res.status(400).json({ message: 'Invalid action' });
+
+    if (action === 'accept') {
+      // Enforce limit before accepting
+      const currentCount = await Mentorship.countDocuments({ mentor: req.user.id });
+      const limit = await getMentorLimit(req.user.id);
+      if (currentCount >= limit) {
+        return res.status(400).json({ message: `Mentee limit reached (${limit}).` });
+      }
+      await Mentorship.findOneAndUpdate(
+        { mentor: req.user.id, student: reqDoc.student },
+        { $setOnInsert: { mentor: req.user.id, student: reqDoc.student, createdAt: new Date() } },
+        { upsert: true }
+      );
+      reqDoc.status = 'accepted';
+      await reqDoc.save();
+      return res.json({ success: true, status: 'accepted' });
+    } else {
+      reqDoc.status = 'rejected';
+      await reqDoc.save();
+      return res.json({ success: true, status: 'rejected' });
+    }
+  } catch (error) {
+    console.error('Act on mentorship request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Chat API endpoints
+// Get (or create) the group chat for a pod
+app.get('/api/pods/:id/chat', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid pod ID' });
+    }
+
+    const pod = await Pod.findById(id);
+    if (!pod) {
+      return res.status(404).json({ message: 'Pod not found' });
+    }
+
+    // Ensure requester is a member
+    if (!pod.members.map(m => m.toString()).includes(req.user.id)) {
+      return res.status(403).json({ message: 'You are not a member of this pod' });
+    }
+
+    // Create chat if missing
+    if (!pod.chat) {
+      const chat = await Chat.create({ participants: pod.members });
+      pod.chat = chat._id;
+      await pod.save();
+    }
+
+    const chat = await Chat.findById(pod.chat)
+      .populate('participants', 'firstName lastName email role');
+
+    res.json({ success: true, chat });
+  } catch (error) {
+    console.error('Get pod chat error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
 app.get('/api/chat', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.id;
@@ -3917,18 +4836,48 @@ app.delete('/api/experiences/:id', authenticateToken, async (req, res) => {
 // Enhanced Mentor Bot API endpoints
 app.get('/api/mentor-bot/most-asked', authenticateToken, async (req, res) => {
   try {
-    // This would typically come from a questions collection
-    // For now, we'll return some sample data
-    const mostAskedQuestions = [
-      { text: "How do I prepare for technical interviews?", count: 45 },
-      { text: "What programming languages should I learn?", count: 38 },
-      { text: "How to build a strong portfolio?", count: 32 },
-      { text: "Career advice for software engineering", count: 28 },
-      { text: "How to get internship opportunities?", count: 25 },
-      { text: "What are the best practices for coding?", count: 22 },
-      { text: "How to network with professionals?", count: 20 },
-      { text: "What skills are in demand?", count: 18 }
-    ];
+    // Get most asked questions from the database
+    const mostAskedQuestions = await MentorQuestion.aggregate([
+      {
+        $group: {
+          _id: '$question',
+          count: { $sum: 1 },
+          lastAsked: { $max: '$createdAt' }
+        }
+      },
+      {
+        $sort: { count: -1, lastAsked: -1 }
+      },
+      {
+        $limit: 10
+      },
+      {
+        $project: {
+          text: '$_id',
+          count: 1,
+          _id: 0
+        }
+      }
+    ]);
+
+    // If no questions in DB, return sample data
+    if (mostAskedQuestions.length === 0) {
+      const sampleQuestions = [
+        { text: "How do I prepare for technical interviews?", count: 45 },
+        { text: "What programming languages should I learn?", count: 38 },
+        { text: "How to build a strong portfolio?", count: 32 },
+        { text: "Career advice for software engineering", count: 28 },
+        { text: "How to get internship opportunities?", count: 25 },
+        { text: "What are the best practices for coding?", count: 22 },
+        { text: "How to network with professionals?", count: 20 },
+        { text: "What skills are in demand?", count: 18 }
+      ];
+      
+      return res.json({
+        success: true,
+        questions: sampleQuestions
+      });
+    }
     
     res.json({
       success: true,

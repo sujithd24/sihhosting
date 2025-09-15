@@ -59,6 +59,8 @@ export const authAPI = {
 export const usersAPI = {
   // Get all users with pagination and filters
   getUsers: (params) => api.get('/users', { params }),
+  // Search students by batch/name
+  searchStudents: (params) => api.get('/users', { params: { role: 'student', ...params } }),
   
   // Get user by ID
   getUserById: (id) => api.get(`/users/${id}`),
@@ -96,9 +98,11 @@ export const usersAPI = {
   
   // Connections
   getConnections: () => api.get('/users/connections'),
-  sendConnectionRequest: (userId) => api.post(`/users/${userId}/connect`),
+  getConnectionRequests: () => api.get('/users/connection-requests'),
+  sendConnectionRequest: (userId, message) => api.post(`/users/${userId}/connect`, { message }),
   acceptConnection: (userId) => api.post(`/users/${userId}/accept-connection`),
   rejectConnection: (userId) => api.post(`/users/${userId}/reject-connection`),
+  removeConnection: (userId) => api.delete(`/users/connections/${userId}`),
   
   // Notifications
   getNotifications: () => api.get('/users/notifications'),
@@ -136,6 +140,8 @@ export const eventsAPI = {
   
   // Check event registration status
   getEventRegistrationStatus: (eventId) => api.get(`/events/${eventId}/registration-status`),
+  // Update participation
+  updateParticipation: (eventId, { userId, attended }) => api.post(`/events/${eventId}/participation`, { userId, attended }),
 };
 
 // Projects API
@@ -160,18 +166,22 @@ export const projectsAPI = {
     api.post(`/projects/${projectId}/apply`, applicationData),
   
   // Approve project application
-  approveApplication: (projectId, applicationId) => 
-    api.post(`/projects/${projectId}/applications/${applicationId}/approve`),
+  approveApplication: (applicationId) => 
+    api.patch(`/project-applications/${applicationId}/status`, { status: 'approved' }),
   
   // Reject project application
-  rejectApplication: (projectId, applicationId) => 
-    api.post(`/projects/${projectId}/applications/${applicationId}/reject`),
+  rejectApplication: (applicationId) => 
+    api.patch(`/project-applications/${applicationId}/status`, { status: 'rejected' }),
   
   // Get project applications (for alumni)
   getProjectApplications: () => api.get('/projects/applications'),
   
   // Get my project applications (for students)
   getMyProjectApplications: () => api.get('/projects/my-applications'),
+
+  // Progress updates
+  postProgress: (projectId, { text, imageBase64 }) => api.post(`/projects/${projectId}/progress`, { text, imageBase64 }),
+  getProgress: (projectId) => api.get(`/projects/${projectId}/progress`),
 };
 
 // Pods API (Skill Exchange)
@@ -193,6 +203,9 @@ export const podsAPI = {
   
   // Get user's pods
   getUserPods: () => api.get('/pods/my-pods'),
+
+  // Get pod group chat
+  getPodChat: (podId) => api.get(`/pods/${podId}/chat`),
 };
 
 // Credits and Badges API
@@ -205,6 +218,8 @@ export const creditsAPI = {
   
   // Get user transactions
   getTransactions: () => api.get('/credits/transactions'),
+  // Credits by month for charts
+  getCreditsByMonth: () => api.get('/credits/by-month'),
   
   // Award credits
   awardCredits: (userId, credits, reason) => 
@@ -300,6 +315,23 @@ export const scholarshipsAPI = {
   getAlumniContributions: () => api.get('/alumni-contributions'),
 };
 
+// Admin notifications API
+export const adminAPI = {
+  sendEmail: ({ to, subject, text, html }) => api.post('/admin/notify-email', { to, subject, text, html }),
+};
+
+// Funding API
+export const fundingAPI = {
+  // Students
+  createRequest: ({ amountNeeded, reason }) => api.post('/funding/requests', { amountNeeded, reason }),
+  listRequests: (params) => api.get('/funding/requests', { params }),
+  getStudentHistory: (studentId) => api.get(`/funding/students/${studentId}/history`),
+  // Alumni/Admin
+  contribute: (requestId, amount) => api.post(`/funding/requests/${requestId}/contribute`, { amount }),
+  getAnalytics: () => api.get('/funding/analytics'),
+  createCheckoutSession: (requestId, amount) => api.post(`/funding/requests/${requestId}/checkout`, { amount }),
+};
+
 // Freelancing API
 export const freelancingAPI = {
   // Get freelancers
@@ -332,6 +364,9 @@ export const freelancingAPI = {
   
   // Get inquiries for current user
   getInquiries: () => api.get('/freelancers/inquiries'),
+  
+  // Admin analytics
+  getAnalytics: () => api.get('/freelancers/analytics'),
 };
 
 // MentorBot API
@@ -378,6 +413,24 @@ export const experiencesAPI = {
   
   // Get experiences by author
   getExperiencesByAuthor: (authorId) => api.get(`/experiences/author/${authorId}`),
+};
+
+// Mentorships API
+export const mentorshipsAPI = {
+  // Add a student to mentor's study list (optional pod link)
+  addMentee: ({ studentId, podId }) => api.post('/mentorships', { studentId, podId }),
+  // Remove a student from study list
+  removeMentee: (studentId) => api.delete(`/mentorships/${studentId}`),
+  // Get my mentees and limit
+  getMyMentees: () => api.get('/mentorships/my-mentees'),
+  // Update mentee limit for current mentor
+  updateLimit: (limit) => api.put('/mentorships/limit', { limit }),
+  // Student creates mentorship request
+  requestMentorship: (alumniId, message) => api.post('/mentorships/request', { alumniId, message }),
+  // Alumni list incoming requests
+  listRequests: () => api.get('/mentorships/requests'),
+  // Alumni act on request
+  actOnRequest: (requestId, action) => api.post(`/mentorships/requests/${requestId}/${action}`),
 };
 
 export default api;

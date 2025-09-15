@@ -40,11 +40,11 @@ import {
   TrendingUp as TrendingUpIcon,
   PersonAdd as JoinIcon,
 } from '@mui/icons-material';
-import { podsAPI } from '../../services/api';
+import { podsAPI, mentorshipsAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import RealTimeChat from '../shared/RealTimeChat';
 
 /**
  * Alumni Pods component
@@ -72,6 +72,9 @@ const AlumniPods = () => {
     meetingFrequency: 'weekly',
   });
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  const [addingMentee, setAddingMentee] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatTarget, setChatTarget] = useState(null);
 
   // Load pods data
   useEffect(() => {
@@ -178,9 +181,33 @@ const AlumniPods = () => {
     setNotification(prev => ({ ...prev, open: false }));
   };
 
+  const handleAddMenteeFromPod = async (studentId) => {
+    try {
+      setAddingMentee(true);
+      await mentorshipsAPI.addMentee({ studentId, podId: selectedPod?.id });
+      showNotification('Added to your study list', 'success');
+    } catch (e) {
+      const msg = e.response?.data?.message || 'Failed to add mentee';
+      showNotification(msg, 'error');
+    } finally {
+      setAddingMentee(false);
+    }
+  };
+
   const handleViewPod = (pod) => {
     setSelectedPod(pod);
     setPodDialogOpen(true);
+  };
+
+  const openGroupChat = async (pod) => {
+    try {
+      const res = await podsAPI.getPodChat(pod.id);
+      setChatTarget({ _id: res.data.chat._id, firstName: pod.name, lastName: '(Pod)', role: 'pod_group', isGroup: true });
+      setChatOpen(true);
+    } catch (e) {
+      console.error('Open pod chat error:', e);
+      showNotification('Failed to open pod chat', 'error');
+    }
   };
 
   const handleJoinPod = async (pod) => {
@@ -285,6 +312,7 @@ const AlumniPods = () => {
   };
 
   return (
+    <>
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       {/* Sidebar */}
       <Sidebar open={true} userRole="alumni" />
@@ -430,6 +458,9 @@ const AlumniPods = () => {
                               Join
                             </Button>
                           )}
+                          {isJoined(pod.id) && (
+                            <Button variant="contained" startIcon={<ChatIcon />} onClick={() => openGroupChat(pod)}>Group Chat</Button>
+                          )}
                         </Box>
                       </Box>
                     </CardContent>
@@ -571,6 +602,17 @@ const AlumniPods = () => {
                     ))}
                   </Box>
                 </Box>
+
+                {/* Quick add: add first available student in this pod to study list (placeholder if member list is available in future) */}
+                <Box sx={{ mt: 1 }}>
+                  <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                    Mentorship
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                    Add a student from this pod to your study list from their profile or search on the dashboard. If you know the student ID, you can quickly add below.
+                  </Typography>
+                  <QuickAddMentee onAdd={(id) => handleAddMenteeFromPod(id)} loading={addingMentee} />
+                </Box>
               </Box>
             )}
           </DialogContent>
@@ -691,7 +733,22 @@ const AlumniPods = () => {
         />
       </Box>
     </Box>
+    {chatOpen && (
+      <RealTimeChat open={chatOpen} onClose={() => setChatOpen(false)} selectedUser={chatTarget} />
+    )}
+    </>
   );
 };
 
 export default AlumniPods;
+
+// Lightweight inline component to input a student ID and add as mentee
+const QuickAddMentee = ({ onAdd, loading }) => {
+  const [value, setValue] = React.useState('');
+  return (
+    <Box display="flex" gap={1}>
+      <TextField size="small" label="Student ID" value={value} onChange={(e)=>setValue(e.target.value)} sx={{ maxWidth: 260 }} />
+      <Button size="small" variant="contained" disabled={!value || loading} onClick={()=>onAdd(value)}>Add</Button>
+    </Box>
+  );
+};

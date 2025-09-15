@@ -26,6 +26,7 @@
   "author": "Your Name",
   "license": "MIT",
   "dependencies": {
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "stripe": "^18.5.0"
   }
 }

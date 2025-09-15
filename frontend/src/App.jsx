@@ -21,11 +21,13 @@ import AlumniDashboard from './components/alumni/AlumniDashboard';
 import AlumniProfile from './components/alumni/AlumniProfile';
 import AlumniPods from './components/alumni/AlumniPods';
 import AlumniProjects from './components/alumni/AlumniProjects';
+import AlumniConnect from './components/alumni/AlumniConnect';
 import AlumniCredits from './components/alumni/AlumniCredits';
 import AlumniEvents from './components/alumni/AlumniEvents';
 import AlumniChat from './components/alumni/AlumniChat';
 import AlumniFreelancing from './components/alumni/AlumniFreelancing';
 import AlumniExperiences from './components/alumni/AlumniExperiences';
+import AlumniFunding from './components/alumni/AlumniFunding';
 import StudentDashboard from './components/student/StudentDashboard';
 import StudentProfile from './components/student/StudentProfile';
 import StudentConnect from './components/student/StudentConnect';
@@ -35,6 +37,7 @@ import StudentProjects from './components/student/StudentProjects';
 import StudentEvents from './components/student/StudentEvents';
 import StudentScholarships from './components/student/StudentScholarships';
 import StudentPods from './components/student/StudentPods';
+import StudentFunding from './components/student/StudentFunding';
 
 // Import protected route components
 import { 
@@ -167,7 +170,7 @@ function App() {
               } 
             />
             <Route 
-              path={ROUTES.ADMIN_SCHOLARSHIPS} 
+              path={ROUTES.ADMIN_FUNDING} 
               element={
                 <AdminRoute>
                   <AdminScholarships />
@@ -225,6 +228,14 @@ function App() {
               } 
             />
             <Route 
+              path={'/alumni/connect'} 
+              element={
+                <AlumniRoute>
+                  <AlumniConnect />
+                </AlumniRoute>
+              } 
+            />
+            <Route 
               path={ROUTES.ALUMNI_CREDITS} 
               element={
                 <AlumniRoute>
@@ -261,6 +272,14 @@ function App() {
               element={
                 <AlumniRoute>
                   <AlumniExperiences />
+                </AlumniRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.ALUMNI_FUNDING} 
+              element={
+                <AlumniRoute>
+                  <AlumniFunding />
                 </AlumniRoute>
               } 
             />
@@ -335,6 +354,14 @@ function App() {
               element={
                 <StudentRoute>
                   <StudentPods />
+                </StudentRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.STUDENT_FUNDING} 
+              element={
+                <StudentRoute>
+                  <StudentFunding />
                 </StudentRoute>
               } 
             />

@@ -17,7 +17,7 @@ export const ROUTES = {
   ADMIN_CHAT: '/admin/chat',
   ADMIN_EVENTS: '/admin/events',
   ADMIN_ANALYTICS: '/admin/analytics',
-  ADMIN_SCHOLARSHIPS: '/admin/scholarships',
+  ADMIN_FUNDING: '/admin/funding',
   ADMIN_FREELANCING: '/admin/freelancing',
   ADMIN_DATA_IMPORT: '/admin/data-import',
   
@@ -31,6 +31,7 @@ export const ROUTES = {
   ALUMNI_CHAT: '/alumni/chat',
   ALUMNI_FREELANCING: '/alumni/freelancing',
   ALUMNI_EXPERIENCES: '/alumni/experiences',
+  ALUMNI_FUNDING: '/alumni/funding',
   
   // Student routes
   STUDENT_DASHBOARD: '/student/dashboard',
@@ -41,6 +42,7 @@ export const ROUTES = {
   STUDENT_PROJECTS: '/student/projects',
   STUDENT_EVENTS: '/student/events',
   STUDENT_SCHOLARSHIPS: '/student/scholarships',
+  STUDENT_FUNDING: '/student/funding',
   STUDENT_PODS: '/student/pods',
 };
 

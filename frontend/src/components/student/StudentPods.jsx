@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Card, CardContent, Typography, Grid, Button, Chip, LinearProgress } from '@mui/material';
+import RealTimeChat from '../shared/RealTimeChat';
 import { podsAPI } from '../../services/api';
 import Sidebar from '../shared/Sidebar';
 
@@ -7,6 +8,8 @@ const StudentPods = () => {
   const [pods, setPods] = useState([]);
   const [myPods, setMyPods] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatTarget, setChatTarget] = useState(null);
 
   useEffect(() => { load(); }, []);
 
@@ -21,6 +24,23 @@ const StudentPods = () => {
 
   const join = async (id) => { try { await podsAPI.joinPod(id); load(); } catch (e) { console.error('Join pod error:', e);} };
   const leave = async (id) => { try { await podsAPI.leavePod(id); load(); } catch (e) { console.error('Leave pod error:', e);} };
+
+  const openGroupChat = async (pod) => {
+    try {
+      const res = await podsAPI.getPodChat(pod._id || pod.id);
+      // For group chats, reuse RealTimeChat by passing a pseudo user representing the pod
+      setChatTarget({
+        _id: res.data.chat._id,
+        firstName: pod.name,
+        lastName: '(Pod)',
+        role: 'pod_group',
+        isGroup: true
+      });
+      setChatOpen(true);
+    } catch (e) {
+      console.error('Open pod chat error:', e);
+    }
+  };
 
   const myIds = new Set(myPods.map(p => p._id || p.id));
 
@@ -40,8 +60,9 @@ const StudentPods = () => {
                   <Typography variant="h6" gutterBottom>{p.name}</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{p.description}</Typography>
                   <Chip label={`Members: ${(p.members?.length ?? 0)}/${p.maxMembers ?? '-'}`} size="small" />
-                  <Box sx={{ mt: 2 }}>
+                  <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
                     <Button variant="outlined" color="error" onClick={() => leave(p._id || p.id)}>Leave</Button>
+                    <Button variant="contained" onClick={() => openGroupChat(p)}>Open Group Chat</Button>
                   </Box>
                 </CardContent>
               </Card>
@@ -59,11 +80,14 @@ const StudentPods = () => {
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{p.description}</Typography>
                   <Chip label={p.skills?.join(', ') || 'Skills'} size="small" sx={{ mr: 1 }} />
                   <Chip label={`Members: ${(p.members?.length ?? 0)}/${p.maxMembers ?? '-'}`} size="small" />
-                  <Box sx={{ mt: 2 }}>
+                  <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
                     {myIds.has(p._id || p.id) ? (
                       <Button variant="outlined" color="error" onClick={() => leave(p._id || p.id)}>Leave</Button>
                     ) : (
                       <Button variant="contained" onClick={() => join(p._id || p.id)}>Join</Button>
+                    )}
+                    {myIds.has(p._id || p.id) && (
+                      <Button variant="contained" onClick={() => openGroupChat(p)}>Open Group Chat</Button>
                     )}
                   </Box>
                 </CardContent>
@@ -72,6 +96,9 @@ const StudentPods = () => {
           ))}
         </Grid>
       </Box>
+      {chatOpen && (
+        <RealTimeChat open={chatOpen} onClose={() => setChatOpen(false)} selectedUser={chatTarget} />
+      )}
     </Box>
   );
 };

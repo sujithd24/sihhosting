@@ -65,6 +65,10 @@ const StudentProjects = () => {
     skills: '',
     experience: '',
   });
+  const [progressDialogOpen, setProgressDialogOpen] = useState(false);
+  const [progressText, setProgressText] = useState('');
+  const [progressImage, setProgressImage] = useState(null);
+  const [progressList, setProgressList] = useState([]);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
 
   // Load projects data
@@ -180,6 +184,45 @@ const StudentProjects = () => {
     } catch (error) {
       console.error('Error submitting application:', error);
       showNotification('Failed to submit application', 'error');
+    }
+  };
+
+  const openProgress = async (project) => {
+    try {
+      setSelectedProject(project);
+      setProgressText('');
+      setProgressImage(null);
+      const res = await projectsAPI.getProgress(project.id);
+      setProgressList(res.data.progress || []);
+      setProgressDialogOpen(true);
+    } catch (e) {
+      console.error('Load progress error:', e);
+      showNotification('Failed to load progress', 'error');
+    }
+  };
+
+  const toBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  const submitProgress = async () => {
+    try {
+      let imageBase64;
+      if (progressImage) {
+        imageBase64 = await toBase64(progressImage);
+      }
+      await projectsAPI.postProgress(selectedProject.id, { text: progressText, imageBase64 });
+      const res = await projectsAPI.getProgress(selectedProject.id);
+      setProgressList(res.data.progress || []);
+      setProgressText('');
+      setProgressImage(null);
+      showNotification('Progress posted', 'success');
+    } catch (e) {
+      console.error('Submit progress error:', e);
+      showNotification('Failed to post progress', 'error');
     }
   };
 
@@ -347,9 +390,15 @@ const StudentProjects = () => {
                             variant="contained"
                             startIcon={<SendIcon />}
                             onClick={() => handleApplyProject(project)}
-                            disabled={project.status !== 'open'}
+                            disabled={project.status !== 'active'}
                           >
                             Apply
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            onClick={() => openProgress(project)}
+                          >
+                            Progress
                           </Button>
                         </Box>
                       </Box>
@@ -552,6 +601,67 @@ const StudentProjects = () => {
             >
               Submit Application
             </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Progress Dialog */}
+        <Dialog
+          open={progressDialogOpen}
+          onClose={() => setProgressDialogOpen(false)}
+          maxWidth="md"
+          fullWidth
+        >
+          <DialogTitle>Project Progress - {selectedProject?.title}</DialogTitle>
+          <DialogContent>
+            <TextField
+              fullWidth
+              label="Update"
+              multiline
+              rows={3}
+              value={progressText}
+              onChange={(e) => setProgressText(e.target.value)}
+              sx={{ mb: 2 }}
+            />
+            <Button component="label" variant="outlined" sx={{ mb: 2 }}>
+              Attach Image
+              <input type="file" accept="image/*" hidden onChange={(e) => setProgressImage(e.target.files?.[0] || null)} />
+            </Button>
+            {progressImage && (
+              <Typography variant="caption" sx={{ display: 'block', mb: 2 }}>{progressImage.name}</Typography>
+            )}
+            <Typography variant="subtitle2" gutterBottom>Previous Updates</Typography>
+            <List>
+              {progressList.map((p) => (
+                <React.Fragment key={p._id}>
+                  <ListItem alignItems="flex-start">
+                    <ListItemAvatar>
+                      <Avatar>{p.student?.firstName?.[0]}</Avatar>
+                    </ListItemAvatar>
+                    <ListItemText
+                      primary={
+                        <Box>
+                          <Typography variant="body2" color="text.secondary">{new Date(p.createdAt).toLocaleString()}</Typography>
+                          <Typography variant="body1">{p.text}</Typography>
+                        </Box>
+                      }
+                      secondary={p.imageUrl ? (
+                        <Box sx={{ mt: 1 }}>
+                          <img src={p.imageUrl} alt="progress" style={{ maxWidth: '100%', borderRadius: 8 }} />
+                        </Box>
+                      ) : null}
+                    />
+                  </ListItem>
+                  <Divider />
+                </React.Fragment>
+              ))}
+              {progressList.length === 0 && (
+                <Typography variant="body2" color="text.secondary">No updates yet.</Typography>
+              )}
+            </List>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setProgressDialogOpen(false)}>Close</Button>
+            <Button variant="contained" onClick={submitProgress} disabled={!progressText.trim() && !progressImage}>Post Update</Button>
           </DialogActions>
         </Dialog>
 

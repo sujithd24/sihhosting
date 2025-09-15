@@ -34,7 +34,8 @@ import {
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI, usersAPI, fundingAPI, mentorshipsAPI } from '../../services/api';
+import { io } from 'socket.io-client';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -64,6 +65,19 @@ const AlumniDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  // Alumni tools
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentBatch, setStudentBatch] = useState('');
+  const [students, setStudents] = useState([]);
+  const [fundingRequests, setFundingRequests] = useState([]);
+  const [fundingTotals, setFundingTotals] = useState({ totalNeeded: 0, totalFulfilled: 0 });
+  const [contributeLoadingId, setContributeLoadingId] = useState(null);
+  const [socket, setSocket] = useState(null);
+  // Mentorship state
+  const [mentees, setMentees] = useState([]);
+  const [menteeLimit, setMenteeLimit] = useState(5);
+  const [updatingLimit, setUpdatingLimit] = useState(false);
+  const [mentorshipRequests, setMentorshipRequests] = useState([]);
   
   // Chat state
   const [chatOpen, setChatOpen] = useState(false);
@@ -72,6 +86,15 @@ const AlumniDashboard = () => {
   // Load dashboard data on component mount
   useEffect(() => {
     loadDashboardData();
+    // socket for funding updates
+    const s = io('http://localhost:5002');
+    s.on('funding_update', (payload) => {
+      setFundingRequests(prev => prev.map(r => (r._id === payload.requestId ? { ...r, fulfilledAmount: payload.fulfilledAmount, status: payload.status } : r)));
+      // reload totals quietly
+      loadFundingAnalytics();
+    });
+    setSocket(s);
+    return () => { s.disconnect(); };
   }, []);
 
   // Load fresh user data from API
@@ -179,11 +202,82 @@ const AlumniDashboard = () => {
 
       setNotifications(notifications);
 
+      // Load initial students, funding, mentees, and requests
+      await Promise.all([loadStudents(), loadFundingRequests(), loadFundingAnalytics(), loadMentees(), loadMentorshipRequests()]);
+
     } catch (error) {
       console.error('Error loading dashboard data:', error);
       showNotification('Failed to load dashboard data', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMentees = async () => {
+    try {
+      const res = await mentorshipsAPI.getMyMentees();
+      setMentees(res.data.mentees || []);
+      if (typeof res.data.limit === 'number') setMenteeLimit(res.data.limit);
+    } catch (e) {
+      console.error('Load mentees error:', e);
+      setMentees([]);
+    }
+  };
+
+  const loadMentorshipRequests = async () => {
+    try {
+      const res = await mentorshipsAPI.listRequests();
+      setMentorshipRequests(res.data.requests || []);
+    } catch (e) {
+      console.error('Load mentorship requests error:', e);
+      setMentorshipRequests([]);
+    }
+  };
+
+  const loadStudents = async () => {
+    try {
+      const res = await usersAPI.searchStudents({ search: studentSearch || undefined, batch: studentBatch || undefined, limit: 10 });
+      setStudents(res.data.users || []);
+    } catch (e) {
+      console.error('Load students error:', e);
+      setStudents([]);
+    }
+  };
+
+  const loadFundingRequests = async () => {
+    try {
+      const res = await fundingAPI.listRequests({ status: 'open' });
+      setFundingRequests(res.data.requests || []);
+    } catch (e) {
+      console.error('Load funding requests error:', e);
+      setFundingRequests([]);
+    }
+  };
+
+  const loadFundingAnalytics = async () => {
+    try {
+      const res = await fundingAPI.getAnalytics();
+      setFundingTotals({ totalNeeded: res.data.totalNeeded || 0, totalFulfilled: res.data.totalFulfilled || 0 });
+    } catch (e) {
+      console.error('Load funding analytics error:', e);
+      setFundingTotals({ totalNeeded: 0, totalFulfilled: 0 });
+    }
+  };
+
+  const handleContribute = async (requestId, amount = 1000) => {
+    try {
+      setContributeLoadingId(requestId);
+      const session = await fundingAPI.createCheckoutSession(requestId, amount);
+      if (session.data?.url) {
+        window.location.href = session.data.url;
+        return;
+      }
+      throw new Error('Stripe checkout unavailable');
+    } catch (e) {
+      console.error('Contribute error:', e);
+      showNotification('Payment failed to initialize. Please try again.', 'error');
+    } finally {
+      setContributeLoadingId(null);
     }
   };
 
@@ -211,14 +305,59 @@ const AlumniDashboard = () => {
     setSelectedUser(user);
   };
 
+  const handleAddMentee = async (studentId) => {
+    try {
+      await mentorshipsAPI.addMentee({ studentId });
+      await loadMentees();
+      showNotification('Added to your study list', 'success');
+    } catch (e) {
+      const msg = e.response?.data?.message || 'Failed to add mentee';
+      showNotification(msg, 'error');
+    }
+  };
+
+  const handleRemoveMentee = async (studentId) => {
+    try {
+      await mentorshipsAPI.removeMentee(studentId);
+      await loadMentees();
+      showNotification('Removed from your study list', 'info');
+    } catch (e) {
+      const msg = e.response?.data?.message || 'Failed to remove mentee';
+      showNotification(msg, 'error');
+    }
+  };
+
+  const handleMentorshipRequest = async (requestId, action) => {
+    try {
+      await mentorshipsAPI.actOnRequest(requestId, action);
+      await loadMentorshipRequests();
+      await loadMentees(); // Refresh mentees if accepted
+      showNotification(`Request ${action}ed`, 'success');
+    } catch (e) {
+      const msg = e.response?.data?.message || `Failed to ${action} request`;
+      showNotification(msg, 'error');
+    }
+  };
+
   // Data for charts
   const projectStatusData = [
     { name: 'Active', value: stats.activeProjects, color: '#1976d2' },
     { name: 'Completed', value: stats.completedProjects, color: '#2e7d32' },
   ];
 
-  // Credits data will be loaded from API - for now show empty data
-  const creditsData = [];
+  // Credits trend
+  const [creditsData, setCreditsData] = useState([]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await creditsAPI.getCreditsByMonth();
+        setCreditsData(res.data.data || []);
+      } catch (e) {
+        setCreditsData([]);
+      }
+    })();
+  }, []);
 
   return (
       <Box sx={{ display: 'flex', minHeight: '100vh' }}>
@@ -344,6 +483,141 @@ const AlumniDashboard = () => {
 
         {/* Charts and Activities */}
         <Grid container spacing={3}>
+          {/* Funding Overview */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">Funding Overview</Typography>
+                  <Chip label={`Fulfilled ${Math.min(100, Math.round((fundingTotals.totalFulfilled/(fundingTotals.totalNeeded||1))*100))}%`} color="primary" size="small" />
+                </Box>
+                <Typography variant="body2" color="text.secondary">Total Needed: ${(fundingTotals.totalNeeded||0).toLocaleString()}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Total Fulfilled: ${(fundingTotals.totalFulfilled||0).toLocaleString()}</Typography>
+                <Box>
+                  <List>
+                    {fundingRequests.slice(0,5).map((req) => (
+                      <ListItem key={req._id} divider>
+                        <ListItemText
+                          primary={`${req.student?.firstName || ''} ${req.student?.lastName || ''} - ${req.reason}`}
+                          secondary={`₹${(req.fulfilledAmount||0).toLocaleString()} of ₹${(req.amountNeeded||0).toLocaleString()} • ${req.status}`}
+                        />
+                        <Button size="small" variant="contained" disabled={contributeLoadingId===req._id || req.status!=='open'} onClick={() => handleContribute(req._id)}>
+                          {contributeLoadingId===req._id ? 'Processing...' : 'Contribute'}
+                        </Button>
+                      </ListItem>
+                    ))}
+                    {fundingRequests.length===0 && (
+                      <Typography variant="body2" color="text.secondary">No open requests.</Typography>
+                    )}
+                  </List>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Student Search */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>Find Students</Typography>
+                <Box display="flex" gap={1} mb={2}>
+                  <input style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid #ddd' }} placeholder="Search by name/email" value={studentSearch} onChange={(e)=>setStudentSearch(e.target.value)} />
+                  <input style={{ width: 140, padding: 8, borderRadius: 6, border: '1px solid #ddd' }} placeholder="Batch (e.g., 2025)" value={studentBatch} onChange={(e)=>setStudentBatch(e.target.value)} />
+                  <Button variant="outlined" onClick={loadStudents}>Search</Button>
+                </Box>
+                <List>
+                  {students.map((stu) => (
+                    <ListItem key={stu._id} divider>
+                      <ListItemAvatar>
+                        <Avatar><PersonIcon /></Avatar>
+                      </ListItemAvatar>
+                      <ListItemText primary={`${stu.firstName||''} ${stu.lastName||''}`} secondary={`${stu.email} • ${stu.batch || '-'}`} />
+                      <Button size="small" sx={{ mr: 1 }} onClick={() => navigate('/alumni/chat')}>Message</Button>
+                      <Button size="small" variant="contained" onClick={() => handleAddMentee(stu._id)} disabled={mentees.some(m => m.student?._id === stu._id) || mentees.length >= menteeLimit}>
+                        {mentees.some(m => m.student?._id === stu._id) ? 'Added' : 'Add to Study List'}
+                      </Button>
+                    </ListItem>
+                  ))}
+                  {students.length===0 && (
+                    <Typography variant="body2" color="text.secondary">No students found.</Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* My Mentees */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                  <Typography variant="h6">My Mentees</Typography>
+                  <Box display="flex" alignItems="center" gap={1}>
+                    <Chip label={`${mentees.length} / ${menteeLimit}`} size="small" />
+                    <Button size="small" variant="outlined" onClick={async ()=>{
+                      const newLimit = prompt('Set max mentees (1-50):', String(menteeLimit));
+                      if (!newLimit) return;
+                      const val = parseInt(newLimit);
+                      if (!Number.isFinite(val)) return showNotification('Invalid number', 'error');
+                      try {
+                        setUpdatingLimit(true);
+                        const res = await mentorshipsAPI.updateLimit(val);
+                        setMenteeLimit(res.data.limit);
+                        showNotification('Mentee limit updated', 'success');
+                      } catch (e) {
+                        showNotification(e.response?.data?.message || 'Failed to update limit', 'error');
+                      } finally {
+                        setUpdatingLimit(false);
+                      }
+                    }} disabled={updatingLimit}>Change</Button>
+                  </Box>
+                </Box>
+                <List>
+                  {mentees.map((m) => (
+                    <ListItem key={m.student?._id} divider>
+                      <ListItemAvatar>
+                        <Avatar><PersonIcon /></Avatar>
+                      </ListItemAvatar>
+                      <ListItemText primary={`${m.student?.firstName||''} ${m.student?.lastName||''}`} secondary={`${m.student?.email}${m.pod ? ` • Pod: ${m.pod?.name}` : ''}`} />
+                      <Button size="small" onClick={() => handleRemoveMentee(m.student?._id)} color="error">Remove</Button>
+                    </ListItem>
+                  ))}
+                  {mentees.length===0 && (
+                    <Typography variant="body2" color="text.secondary">No mentees yet. Add students to your study list.</Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* Mentorship Requests */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>Mentorship Requests</Typography>
+                <List>
+                  {mentorshipRequests.map((req) => (
+                    <ListItem key={req._id} divider>
+                      <ListItemAvatar>
+                        <Avatar><PersonIcon /></Avatar>
+                      </ListItemAvatar>
+                      <ListItemText 
+                        primary={`${req.student?.firstName||''} ${req.student?.lastName||''}`} 
+                        secondary={`${req.student?.email} • Batch ${req.student?.batch || '-'}${req.message ? ` • "${req.message}"` : ''}`} 
+                      />
+                      <Box display="flex" gap={1}>
+                        <Button size="small" variant="contained" color="success" onClick={() => handleMentorshipRequest(req._id, 'accept')}>Accept</Button>
+                        <Button size="small" variant="outlined" color="error" onClick={() => handleMentorshipRequest(req._id, 'reject')}>Reject</Button>
+                      </Box>
+                    </ListItem>
+                  ))}
+                  {mentorshipRequests.length===0 && (
+                    <Typography variant="body2" color="text.secondary">No pending requests.</Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
           {/* Project Status Chart */}
           <Grid item xs={12} md={6}>
             <Card>

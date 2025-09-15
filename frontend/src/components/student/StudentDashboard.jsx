@@ -17,6 +17,11 @@ import {
   Tooltip,
   Drawer,
   Badge,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
 } from '@mui/material';
 import {
   Person as PersonIcon,
@@ -33,7 +38,7 @@ import {
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, usersAPI, mentorBotAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, usersAPI, mentorBotAPI, fundingAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -62,6 +67,12 @@ const StudentDashboard = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  const [fundingTotals, setFundingTotals] = useState({ requested: 0, received: 0 });
+  const [mentors, setMentors] = useState([]);
+  const [fundDialogOpen, setFundDialogOpen] = useState(false);
+  const [fundAmount, setFundAmount] = useState('');
+  const [fundReason, setFundReason] = useState('');
+  const [fundSubmitting, setFundSubmitting] = useState(false);
   
   // Chat state
   const [chatOpen, setChatOpen] = useState(false);
@@ -141,6 +152,30 @@ const StudentDashboard = () => {
         eventsAttended: eventsAttendedCount,
       });
 
+      // Funding summary (requested vs received)
+      try {
+        const hist = await fundingAPI.getStudentHistory(user?.id);
+        const requests = hist.data.requests || [];
+        const contributions = hist.data.contributions || [];
+        const requested = requests.reduce((s, r) => s + (r.amountNeeded || 0), 0);
+        const received = contributions.reduce((s, c) => s + (c.amount || 0), 0);
+        setFundingTotals({ requested, received });
+      } catch (e) {
+        setFundingTotals({ requested: 0, received: 0 });
+      }
+
+      // Mentors (connections with alumni)
+      try {
+        const cons = await usersAPI.getConnections();
+        const conns = cons.data.connections || [];
+        const mentorUsers = conns
+          .map(c => (c.user1?._id === user?.id ? c.user2 : c.user1))
+          .filter(u => u && u.role === 'alumni');
+        setMentors(mentorUsers);
+      } catch (e) {
+        setMentors([]);
+      }
+
       // Load real notifications
       try {
         const notificationsResponse = await usersAPI.getNotifications();
@@ -196,6 +231,28 @@ const StudentDashboard = () => {
     } catch (error) {
       console.error('Error sending connection request:', error);
       showNotification('Failed to send connection request', 'error');
+    }
+  };
+
+  const openFundDialog = () => { setFundDialogOpen(true); };
+  const closeFundDialog = () => { setFundDialogOpen(false); setFundAmount(''); setFundReason(''); };
+  const submitFundingRequest = async () => {
+    try {
+      const amountNum = Number(fundAmount);
+      if (!amountNum || amountNum <= 0 || !fundReason.trim()) {
+        showNotification('Enter a valid amount and reason', 'warning');
+        return;
+      }
+      setFundSubmitting(true);
+      await fundingAPI.createRequest({ amountNeeded: amountNum, reason: fundReason.trim() });
+      showNotification('Funding request created', 'success');
+      closeFundDialog();
+      await loadDashboardData();
+    } catch (e) {
+      console.error('Create funding request error:', e);
+      showNotification('Failed to create funding request', 'error');
+    } finally {
+      setFundSubmitting(false);
     }
   };
 
@@ -335,6 +392,44 @@ const StudentDashboard = () => {
 
         {/* Charts and Activities */}
         <Grid container spacing={3}>
+          {/* My Funding */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>My Funding</Typography>
+                <Typography variant="body2" color="text.secondary">Requested: ₹{(fundingTotals.requested||0).toLocaleString()}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Received: ₹{(fundingTotals.received||0).toLocaleString()}</Typography>
+                <Box sx={{ bgcolor: 'action.hover', borderRadius: 1, overflow: 'hidden', height: 10 }}>
+                  <Box sx={{ width: `${Math.min(100, Math.round(((fundingTotals.received||0)/Math.max(1,(fundingTotals.requested||1)))*100))}%`, height: '100%', bgcolor: 'primary.main' }} />
+                </Box>
+                <Box sx={{ mt: 2 }}>
+                  <Button variant="contained" onClick={openFundDialog}>Request Funding</Button>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          {/* My Mentors */}
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>My Mentors</Typography>
+                <List>
+                  {mentors.map(m => (
+                    <ListItem key={m._id} divider>
+                      <ListItemAvatar>
+                        <Avatar sx={{ bgcolor: 'success.main' }}>{(m.firstName||'A').charAt(0)}</Avatar>
+                      </ListItemAvatar>
+                      <ListItemText primary={`${m.firstName||''} ${m.lastName||''}`} secondary={m.email} />
+                    </ListItem>
+                  ))}
+                  {mentors.length === 0 && (
+                    <Typography variant="body2" color="text.secondary">No mentors yet. Connect with alumni to get started.</Typography>
+                  )}
+                </List>
+              </CardContent>
+            </Card>
+          </Grid>
           {/* Project Status Chart */}
           <Grid item xs={12} md={6}>
             <Card>
@@ -578,6 +673,36 @@ const StudentDashboard = () => {
           message={notification.message}
           type={notification.type}
         />
+
+        {/* Funding Request Dialog */}
+        <Dialog open={fundDialogOpen} onClose={closeFundDialog} maxWidth="sm" fullWidth>
+          <DialogTitle>Create Funding Request</DialogTitle>
+          <DialogContent>
+            <TextField
+              fullWidth
+              label="Amount Needed (INR)"
+              type="number"
+              value={fundAmount}
+              onChange={(e) => setFundAmount(e.target.value)}
+              sx={{ mt: 1 }}
+              disabled={fundSubmitting}
+            />
+            <TextField
+              fullWidth
+              multiline
+              minRows={3}
+              label="Reason / Purpose"
+              value={fundReason}
+              onChange={(e) => setFundReason(e.target.value)}
+              sx={{ mt: 2 }}
+              disabled={fundSubmitting}
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeFundDialog} disabled={fundSubmitting}>Cancel</Button>
+            <Button variant="contained" onClick={submitFundingRequest} disabled={fundSubmitting}>Submit</Button>
+          </DialogActions>
+        </Dialog>
 
         {/* Chat Drawer */}
         <Drawer

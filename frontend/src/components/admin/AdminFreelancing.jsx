@@ -54,6 +54,7 @@ const AdminFreelancing = () => {
   const [loading, setLoading] = useState(true);
   const [freelancers, setFreelancers] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -77,9 +78,15 @@ const AdminFreelancing = () => {
       });
       setFreelancers(freelancersResponse.data.freelancers || []);
 
-      // Load real projects data (if available)
-      // For now, we'll use an empty array as projects are managed separately
-      setProjects([]);
+      // Load projects analytics (admin)
+      try {
+        const a = await freelancingAPI.getAnalytics();
+        setAnalytics(a.data);
+        setProjects(a.data.projects || []);
+      } catch (e) {
+        console.warn('Analytics not available:', e?.response?.data || e.message);
+        setProjects([]);
+      }
     } catch (error) {
       console.error('Error loading freelancing data:', error);
       showNotification('Failed to load freelancing data', 'error');
@@ -228,7 +235,7 @@ const AdminFreelancing = () => {
                 <Box display="flex" alignItems="center" justifyContent="space-between">
                   <Box>
                     <Typography color="textSecondary" gutterBottom>
-                      Active Projects
+                      Ongoing Projects
                     </Typography>
                     <Typography variant="h4" component="div">
                       {projects.filter(p => p.status === 'in_progress').length}
@@ -248,9 +255,7 @@ const AdminFreelancing = () => {
                     <Typography color="textSecondary" gutterBottom>
                       Completed Projects
                     </Typography>
-                    <Typography variant="h4" component="div">
-                      {projects.filter(p => p.status === 'completed').length}
-                    </Typography>
+                    <Typography variant="h4" component="div">{projects.filter(p => p.status === 'completed').length}</Typography>
                   </Box>
                   <WorkIcon color="success" sx={{ fontSize: 40 }} />
                 </Box>
@@ -266,9 +271,7 @@ const AdminFreelancing = () => {
                     <Typography color="textSecondary" gutterBottom>
                       Total Revenue
                     </Typography>
-                    <Typography variant="h4" component="div">
-                      ${projects.reduce((sum, p) => sum + p.budget, 0).toLocaleString()}
-                    </Typography>
+                    <Typography variant="h4" component="div">${projects.reduce((sum, p) => sum + (p.budget || 0), 0).toLocaleString()}</Typography>
                   </Box>
                   <WorkIcon color="info" sx={{ fontSize: 40 }} />
                 </Box>
@@ -424,39 +427,24 @@ const AdminFreelancing = () => {
                 <TableHead>
                   <TableRow>
                     <TableCell>Project</TableCell>
-                    <TableCell>Client</TableCell>
-                    <TableCell>Freelancer</TableCell>
-                    <TableCell>Budget</TableCell>
-                    <TableCell>Category</TableCell>
                     <TableCell>Status</TableCell>
+                    <TableCell>Members</TableCell>
+                    <TableCell>Budget</TableCell>
                     <TableCell>Deadline</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredProjects.map((project) => (
-                    <TableRow key={project.id}>
+                  {projects.map((project) => (
+                    <TableRow key={project._id || project.id}>
                       <TableCell>
-                        <Box>
-                          <Typography variant="subtitle2">{project.title}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {project.description}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell>{project.client}</TableCell>
-                      <TableCell>{project.freelancer}</TableCell>
-                      <TableCell>${project.budget.toLocaleString()}</TableCell>
-                      <TableCell>{project.category}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={project.status}
-                          color={getProjectStatusColor(project.status)}
-                          size="small"
-                        />
+                        <Typography variant="subtitle2">{project.title}</Typography>
                       </TableCell>
                       <TableCell>
-                        {project.deadline.toLocaleDateString()}
+                        <Chip label={project.status} color={getProjectStatusColor(project.status)} size="small" />
                       </TableCell>
+                      <TableCell>{project.membersCount ?? 1}</TableCell>
+                      <TableCell>${(project.budget || 0).toLocaleString()}</TableCell>
+                      <TableCell>{project.deadline ? new Date(project.deadline).toLocaleDateString() : '-'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

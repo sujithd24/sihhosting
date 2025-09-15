@@ -21,6 +21,7 @@ import {
   DialogActions,
   LinearProgress,
   Grid,
+  MenuItem,
 } from '@mui/material';
 import {
   SmartToy as BotIcon,
@@ -36,12 +37,16 @@ import { mentorBotAPI, usersAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '../../constants';
 
 /**
  * Student MentorBot component
  * AI-powered mentoring assistant for students
  */
 const StudentMentorBot = () => {
+  const navigate = useNavigate();
+  
   // State management
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -53,6 +58,7 @@ const StudentMentorBot = () => {
   const [mostAskedQuestions, setMostAskedQuestions] = useState([]);
   const [activeAlumni, setActiveAlumni] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestedAlumni, setSuggestedAlumni] = useState([]);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
 
   // Load initial data
@@ -124,6 +130,16 @@ const StudentMentorBot = () => {
     setShowSuggestions(false);
   };
 
+  const handleAlumniClick = (alumnus) => {
+    // Navigate to connect page with the selected alumni
+    navigate(ROUTES.STUDENT_CONNECT, { 
+      state: { 
+        selectedAlumni: alumnus,
+        message: `Hi ${alumnus.name}, I saw your profile through MentorBot and would like to connect regarding: ${inputMessage || 'general guidance'}`
+      } 
+    });
+  };
+
   const handleSendMessage = async () => {
     if (!inputMessage.trim()) return;
 
@@ -138,20 +154,27 @@ const StudentMentorBot = () => {
     setMessages(prev => [...prev, userMessage]);
     setInputMessage('');
     setLoading(true);
+    setSuggestedAlumni([]); // Clear previous suggestions
 
     try {
       const response = await mentorBotAPI.askQuestion(inputMessage);
       const botMessage = {
         id: (Date.now() + 1).toString(),
         type: 'bot',
-        message: response.data.answer,
+        message: response.data.answer || 'I apologize, but I couldn\'t process your question. Please try rephrasing it.',
         timestamp: new Date(),
         status: 'completed',
-        confidence: response.data.confidence,
-        needsEscalation: response.data.needsEscalation
+        confidence: response.data.confidence || 'medium',
+        needsEscalation: response.data.needsEscalation || false,
+        suggestedAlumni: response.data.suggestedAlumni || []
       };
 
       setMessages(prev => [...prev, botMessage]);
+      
+      // Update suggested alumni for the current response
+      if (response.data.suggestedAlumni && response.data.suggestedAlumni.length > 0) {
+        setSuggestedAlumni(response.data.suggestedAlumni);
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       const errorMessage = {
@@ -216,6 +239,18 @@ const StudentMentorBot = () => {
         return 'warning';
       default:
         return 'default';
+    }
+  };
+
+  const formatMessageTime = (msg) => {
+    try {
+      const raw = msg?.timestamp || msg?.createdAt;
+      if (!raw) return '';
+      const date = raw instanceof Date ? raw : new Date(raw);
+      if (isNaN(date.getTime())) return '';
+      return date.toLocaleTimeString();
+    } catch {
+      return '';
     }
   };
 
@@ -286,7 +321,7 @@ const StudentMentorBot = () => {
                                 {message.message}
                               </Typography>
                               <Typography variant="caption" color="text.secondary">
-                                {message.timestamp.toLocaleTimeString()}
+                                {formatMessageTime(message)}
                               </Typography>
                               {message.needsEscalation && message.type === 'bot' && (
                                 <Box mt={1}>
@@ -298,6 +333,26 @@ const StudentMentorBot = () => {
                                   >
                                     Escalate to Alumni
                                   </Button>
+                                </Box>
+                              )}
+                              {message.suggestedAlumni && message.suggestedAlumni.length > 0 && (
+                                <Box mt={1}>
+                                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                    Suggested alumni for this topic:
+                                  </Typography>
+                                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                                    {message.suggestedAlumni.slice(0, 3).map((alumnus) => (
+                                      <Chip
+                                        key={alumnus.id}
+                                        label={`${alumnus.name} (${alumnus.company})`}
+                                        size="small"
+                                        color="info"
+                                        variant="outlined"
+                                        onClick={() => handleAlumniClick(alumnus)}
+                                        sx={{ cursor: 'pointer' }}
+                                      />
+                                    ))}
+                                  </Box>
                                 </Box>
                               )}
                             </Box>
@@ -450,6 +505,72 @@ const StudentMentorBot = () => {
                 </Button>
               </CardContent>
             </Card>
+
+            {/* Suggested Alumni from Current Response */}
+            {suggestedAlumni.length > 0 && (
+              <Card sx={{ mb: 2 }}>
+                <CardContent>
+                  <Typography variant="h6" gutterBottom>
+                    Suggested Alumni
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Based on your current question
+                  </Typography>
+                  <List dense>
+                    {suggestedAlumni.map((alumnus, index) => (
+                      <ListItem 
+                        key={alumnus.id}
+                        button
+                        onClick={() => handleAlumniClick(alumnus)}
+                        sx={{ 
+                          borderRadius: 1, 
+                          mb: 0.5,
+                          '&:hover': { bgcolor: 'action.hover' }
+                        }}
+                      >
+                        <ListItemAvatar>
+                          <Avatar sx={{ bgcolor: 'success.main' }}>
+                            {alumnus.name?.charAt(0)}
+                          </Avatar>
+                        </ListItemAvatar>
+                        <ListItemText
+                          primary={alumnus.name}
+                          secondary={
+                            <Box>
+                              <Typography variant="caption" display="block">
+                                {alumnus.position} at {alumnus.company}
+                              </Typography>
+                              <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                                <Chip 
+                                  label={`${alumnus.credits || 0} credits`} 
+                                  size="small" 
+                                  color="primary" 
+                                  variant="outlined"
+                                />
+                                <Chip 
+                                  label={`Level ${alumnus.level || 1}`} 
+                                  size="small" 
+                                  color="secondary" 
+                                  variant="outlined"
+                                />
+                                {alumnus.skills && alumnus.skills.length > 0 && (
+                                  <Chip 
+                                    label={`${alumnus.skills.slice(0, 2).join(', ')}`} 
+                                    size="small" 
+                                    color="info" 
+                                    variant="outlined"
+                                  />
+                                )}
+                              </Box>
+                            </Box>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Active Alumni Suggestions */}
             <Card>

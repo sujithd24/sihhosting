@@ -113,10 +113,10 @@ const Sidebar = ({ open, onClose, userRole }) => {
             path: ROUTES.ADMIN_DATA_IMPORT,
           },
           {
-            key: 'scholarships',
-            text: 'Scholarships',
+            key: 'funding',
+            text: 'Funding',
             icon: <SchoolIcon />,
-            path: ROUTES.ADMIN_SCHOLARSHIPS,
+            path: ROUTES.ADMIN_FUNDING,
           },
           {
             key: 'freelancing',
@@ -153,6 +153,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             path: ROUTES.ALUMNI_PROJECTS,
           },
           {
+            key: 'connect',
+            text: 'Connect',
+            icon: <ConnectIcon />,
+            path: '/alumni/connect',
+          },
+          {
             key: 'credits',
             text: 'Credits',
             icon: <CreditCardIcon />,
@@ -163,6 +169,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             text: 'Experiences',
             icon: <ExperiencesIcon />,
             path: ROUTES.ALUMNI_EXPERIENCES,
+          },
+          {
+            key: 'funding',
+            text: 'Funding',
+            icon: <CreditCardIcon />,
+            path: ROUTES.ALUMNI_FUNDING,
           },
           {
             key: 'events',
@@ -228,11 +240,17 @@ const Sidebar = ({ open, onClose, userRole }) => {
             icon: <EventIcon />,
             path: ROUTES.STUDENT_EVENTS,
           },
+          // {
+          //   key: 'scholarships',
+          //   text: 'Scholarships',
+          //   icon: <SchoolIcon />,
+          //   path: ROUTES.STUDENT_SCHOLARSHIPS,
+          // },
           {
-            key: 'scholarships',
-            text: 'Scholarships',
-            icon: <SchoolIcon />,
-            path: ROUTES.STUDENT_SCHOLARSHIPS,
+            key: 'funding',
+            text: 'Funding',
+            icon: <CreditCardIcon />,
+            path: ROUTES.STUDENT_FUNDING,
           },
           {
             key: 'pods',

@@ -91,11 +91,21 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
   const loadOrCreateChat = async () => {
     try {
       setLoading(true);
-      const response = await chatAPI.createChat(selectedUser._id);
-      setChatId(response.data.chat._id);
+      // If this is a group chat (pod), selectedUser._id is chatId already
+      if (selectedUser?.isGroup) {
+        setChatId(selectedUser._id);
+      } else {
+        const response = await chatAPI.createChat(selectedUser._id);
+        setChatId(response.data.chat._id);
+      }
       
       // Load messages
-      const messagesResponse = await chatAPI.getMessages(response.data.chat._id);
+      const targetChatId = selectedUser?.isGroup ? selectedUser._id : (chatId || undefined);
+      const effectiveChatId = targetChatId || (await (async () => {
+        const res = await chatAPI.createChat(selectedUser._id);
+        return res.data.chat._id;
+      })());
+      const messagesResponse = await chatAPI.getMessages(effectiveChatId);
       console.log('RealTimeChat - Messages API Response:', messagesResponse.data);
       
       // Transform API data to match component expectations
@@ -119,7 +129,7 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
       });
       
       // Process messages with decryption
-      const processedMessages = await processMessages(transformedMessages, 'student', chatId, user.id, selectedUser?.id);
+      const processedMessages = await processMessages(transformedMessages, 'student', effectiveChatId, user.id, selectedUser?.id);
       
       setMessages(processedMessages);
     } catch (error) {

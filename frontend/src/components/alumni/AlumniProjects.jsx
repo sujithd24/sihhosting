@@ -289,22 +289,12 @@ const AlumniProjects = () => {
   const handleConfirmAction = async () => {
     try {
       if (confirmAction === 'approve') {
-        setApplications(prev => 
-          prev.map(a => 
-            a.id === selectedProject.id 
-              ? { ...a, status: 'approved' }
-              : a
-          )
-        );
+        await projectsAPI.approveApplication(selectedProject.id);
+        setApplications(prev => prev.map(a => a.id === selectedProject.id ? { ...a, status: 'approved' } : a));
         showNotification('Application approved', 'success');
       } else if (confirmAction === 'reject') {
-        setApplications(prev => 
-          prev.map(a => 
-            a.id === selectedProject.id 
-              ? { ...a, status: 'rejected' }
-              : a
-          )
-        );
+        await projectsAPI.rejectApplication(selectedProject.id);
+        setApplications(prev => prev.map(a => a.id === selectedProject.id ? { ...a, status: 'rejected' } : a));
         showNotification('Application rejected', 'info');
       } else if (confirmAction === 'delete') {
         console.log('Deleting project:', selectedProject.id);

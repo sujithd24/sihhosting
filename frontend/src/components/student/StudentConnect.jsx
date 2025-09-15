@@ -41,16 +41,19 @@ import {
   CheckCircle as CheckIcon,
   Cancel as CancelIcon,
 } from '@mui/icons-material';
-import { usersAPI } from '../../services/api';
+import { usersAPI, mentorshipsAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
+import { useLocation } from 'react-router-dom';
 
 /**
  * Student Connect component
  * Allows students to search and connect with alumni
  */
 const StudentConnect = () => {
+  const location = useLocation();
+  
   // State management
   const [alumni, setAlumni] = useState([]);
   const [filteredAlumni, setFilteredAlumni] = useState([]);
@@ -68,7 +71,14 @@ const StudentConnect = () => {
   // Load alumni data
   useEffect(() => {
     loadAlumni();
-  }, []);
+    
+    // Handle pre-filled data from MentorBot
+    if (location.state?.selectedAlumni) {
+      setSelectedAlumni(location.state.selectedAlumni);
+      setConnectionMessage(location.state.message || '');
+      setConnectionDialogOpen(true);
+    }
+  }, [location.state]);
 
   // Apply filters when search terms change
   useEffect(() => {
@@ -145,12 +155,27 @@ const StudentConnect = () => {
     setConnectionDialogOpen(true);
   };
 
+  const handleRequestMentorship = async (alumnus) => {
+    try {
+      await mentorshipsAPI.requestMentorship(alumnus._id || alumnus.id, `Hi ${alumnus.firstName}, I would love to learn under your mentorship.`);
+      showNotification('Mentorship request sent', 'success');
+    } catch (e) {
+      const msg = e.response?.data?.message || 'Failed to request mentorship';
+      showNotification(msg, 'error');
+    }
+  };
+
   const handleSendConnectionRequest = async () => {
     try {
       setLoading(true);
       
       // Send connection request via API
-      await usersAPI.sendConnectionRequest(selectedAlumni.id);
+      const targetId = selectedAlumni?._id || selectedAlumni?.id;
+      if (!targetId) {
+        showNotification('Cannot send request: missing alumni id', 'error');
+        return;
+      }
+      await usersAPI.sendConnectionRequest(targetId, connectionMessage || '');
       
       showNotification('Connection request sent successfully!', 'success');
       setConnectionDialogOpen(false);
@@ -160,7 +185,8 @@ const StudentConnect = () => {
       loadAlumni();
     } catch (error) {
       console.error('Error sending connection request:', error);
-      showNotification('Failed to send connection request', 'error');
+      const apiMsg = error?.response?.data?.message || 'Failed to send connection request';
+      showNotification(apiMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -282,7 +308,7 @@ const StudentConnect = () => {
         {/* Alumni Grid */}
         <Grid container spacing={3}>
           {filteredAlumni.map((alumnus) => (
-            <Grid item xs={12} sm={6} md={4} key={alumnus.id}>
+            <Grid item xs={12} sm={6} md={4} key={alumnus._id || alumnus.id || alumnus.email}>
               <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                 <CardContent sx={{ flexGrow: 1 }}>
                   <Box display="flex" alignItems="center" mb={2}>
@@ -308,8 +334,8 @@ const StudentConnect = () => {
                         Skills:
                       </Typography>
                       <Box display="flex" flexWrap="wrap" gap={0.5}>
-                        {alumnus.skills.slice(0, 3).map((skill, index) => (
-                          <Chip key={index} label={skill} size="small" />
+                        {alumnus.skills.slice(0, 3).map((skill) => (
+                          <Chip key={skill} label={skill} size="small" />
                         ))}
                         {alumnus.skills.length > 3 && (
                           <Chip label={`+${alumnus.skills.length - 3} more`} size="small" variant="outlined" />
@@ -337,6 +363,14 @@ const StudentConnect = () => {
                     >
                       Connect
                     </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => handleRequestMentorship(alumnus)}
+                      fullWidth
+                    >
+                      Request Mentorship
+                    </Button>
                   </Box>
                 </CardContent>
               </Card>
@@ -344,19 +378,19 @@ const StudentConnect = () => {
           ))}
         </Grid>
 
-        {filteredAlumni.length === 0 && !loading && (
+        {filteredAlumni.length === 0 && !loading ? (
           <Card>
             <CardContent sx={{ textAlign: 'center', py: 4 }}>
               <PersonIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-              <Typography variant="h6" color="text.secondary" gutterBottom>
+              <Typography component="div" variant="h6" color="text.secondary" gutterBottom>
                 No alumni found
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography component="div" variant="body2" color="text.secondary">
                 Try adjusting your search criteria or filters
               </Typography>
             </CardContent>
           </Card>
-        )}
+        ) : null}
 
         {/* Alumni Profile Dialog */}
         <Dialog
