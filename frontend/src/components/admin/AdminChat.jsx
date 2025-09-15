@@ -25,6 +25,8 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  Menu,
+  ListItemIcon,
 } from '@mui/material';
 import {
   Send as SendIcon,
@@ -74,6 +76,9 @@ const AdminChat = () => {
   const [pinnedChats, setPinnedChats] = useState(new Set()); // Store pinned chat IDs
   const [blockedUsersDialog, setBlockedUsersDialog] = useState(false);
   const [blockedUsersList, setBlockedUsersList] = useState([]); // Store blocked users with details
+  const [listMenuAnchorEl, setListMenuAnchorEl] = useState(null);
+  const [listMenuContext, setListMenuContext] = useState({ chatId: null, participantId: null });
+  const [headerMenuAnchorEl, setHeaderMenuAnchorEl] = useState(null);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -503,7 +508,7 @@ const AdminChat = () => {
             >
               Blocked Users ({blockedUsersList.length})
             </Button>
-            <Button
+            {/* <Button
               variant="outlined"
               onClick={() => {
                 console.log('=== ADMIN DEBUG: Current messages ===');
@@ -515,7 +520,7 @@ const AdminChat = () => {
               }}
             >
               Debug Messages
-            </Button>
+            </Button> */}
           </Box>
         </Box>
 
@@ -546,11 +551,14 @@ const AdminChat = () => {
                       onClick={() => setSelectedChat(chat)}
                       sx={{
                         '&.Mui-selected': {
-                          bgcolor: 'primary.main',
-                          color: 'primary.contrastText',
+                          bgcolor: 'grey.200',
+                          color: 'inherit',
                           '&:hover': {
-                            bgcolor: 'primary.dark',
+                            bgcolor: 'grey.300',
                           },
+                        },
+                        '&:hover': {
+                          bgcolor: 'grey.100',
                         },
                       }}
                     >
@@ -559,26 +567,19 @@ const AdminChat = () => {
                           <Avatar sx={{ bgcolor: 'primary.main' }}>
                             {chat.participant.name.charAt(0)}
                           </Avatar>
-                          <Box
-                            sx={{
-                              position: 'absolute',
-                              bottom: 0,
-                              right: 0,
-                              width: 12,
-                              height: 12,
-                              borderRadius: '50%',
-                              bgcolor: getStatusColor(chat.participant.status) + '.main',
-                              border: '2px solid white',
-                            }}
-                          />
                         </Box>
                       </ListItemAvatar>
                       <ListItemText
                         primary={
                           <Box display="flex" justifyContent="space-between" alignItems="center">
-                            <Typography component="div" variant="subtitle2">
-                              {chat.participant.name}
-                            </Typography>
+                            <Box display="flex" alignItems="center" gap={0.5}>
+                              <Typography component="div" variant="subtitle2">
+                                {chat.participant.name}
+                              </Typography>
+                              {pinnedChats.has(chat.id) && (
+                                <PinIcon fontSize="small" sx={{ color: 'primary.main' }} />
+                              )}
+                            </Box>
                             <Typography component="div" variant="caption">
                               {formatMessageTime(chat.lastMessageTime)}
                             </Typography>
@@ -615,41 +616,17 @@ const AdminChat = () => {
                           </Box>
                         }
                       />
-                      <Box sx={{ display: 'flex', gap: 0.5 }}>
-                        <Tooltip title={pinnedChats.has(chat.id) ? "Unpin chat" : "Pin chat"}>
-                          <IconButton
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (pinnedChats.has(chat.id)) {
-                                handleUnpinChat(chat.id);
-                              } else {
-                                handlePinChat(chat.id);
-                              }
-                            }}
-                            sx={{ 
-                              color: pinnedChats.has(chat.id) ? 'primary.main' : 'text.secondary',
-                              '&:hover': { bgcolor: 'action.hover' }
-                            }}
-                          >
-                            {pinnedChats.has(chat.id) ? <PinIcon fontSize="small" /> : <PinOutlinedIcon fontSize="small" />}
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Block user">
-                          <IconButton
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleBlockUser(chat.participant.id);
-                            }}
-                            sx={{ 
-                              color: 'error.main',
-                              '&:hover': { bgcolor: 'error.light', color: 'white' }
-                            }}
-                          >
-                            <BlockIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                      <Box>
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setListMenuAnchorEl(e.currentTarget);
+                            setListMenuContext({ chatId: chat.id, participantId: chat.participant.id });
+                          }}
+                        >
+                          <MoreVertIcon />
+                        </IconButton>
                       </Box>
                     </ListItem>
                     {index < filteredChats.length - 1 && <Divider />}
@@ -680,37 +657,8 @@ const AdminChat = () => {
                       </Box>
                     </Box>
                     <Box display="flex" gap={1}>
-                      <Tooltip title={pinnedChats.has(selectedChat.id) ? "Unpin chat" : "Pin chat"}>
-                        <IconButton
-                          onClick={() => {
-                            if (pinnedChats.has(selectedChat.id)) {
-                              handleUnpinChat(selectedChat.id);
-                            } else {
-                              handlePinChat(selectedChat.id);
-                            }
-                          }}
-                          sx={{ 
-                            color: pinnedChats.has(selectedChat.id) ? 'primary.main' : 'text.secondary'
-                          }}
-                        >
-                          {pinnedChats.has(selectedChat.id) ? <PinIcon /> : <PinOutlinedIcon />}
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Block user">
-                        <IconButton
-                          onClick={() => handleBlockUser(selectedChat.participant.id)}
-                          sx={{ color: 'error.main' }}
-                        >
-                          <BlockIcon />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Video Call">
-                        <IconButton>
-                          <VideoCallIcon />
-                        </IconButton>
-                      </Tooltip>
                       <Tooltip title="More Options">
-                        <IconButton>
+                        <IconButton onClick={(e) => setHeaderMenuAnchorEl(e.currentTarget)}>
                           <MoreVertIcon />
                         </IconButton>
                       </Tooltip>
@@ -774,6 +722,81 @@ const AdminChat = () => {
             )}
           </Card>
         </Box>
+
+        {/* List item More menu */}
+        <Menu
+          anchorEl={listMenuAnchorEl}
+          open={Boolean(listMenuAnchorEl)}
+          onClose={() => { setListMenuAnchorEl(null); setListMenuContext({ chatId: null, participantId: null }); }}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <MenuItem onClick={() => {
+            if (!listMenuContext.chatId) return;
+            if (pinnedChats.has(listMenuContext.chatId)) {
+              handleUnpinChat(listMenuContext.chatId);
+            } else {
+              handlePinChat(listMenuContext.chatId);
+            }
+            setListMenuAnchorEl(null);
+          }}>
+            <ListItemIcon>
+              {pinnedChats.has(listMenuContext.chatId) ? <PinIcon fontSize="small" /> : <PinOutlinedIcon fontSize="small" />}
+            </ListItemIcon>
+            <ListItemText>
+              {pinnedChats.has(listMenuContext.chatId) ? 'Unpin chat' : 'Pin chat'}
+            </ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => {
+            if (listMenuContext.participantId) {
+              handleBlockUser(listMenuContext.participantId);
+            }
+            setListMenuAnchorEl(null);
+          }}>
+            <ListItemIcon>
+              <BlockIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Block user</ListItemText>
+          </MenuItem>
+        </Menu>
+
+        {/* Header More menu */}
+        <Menu
+          anchorEl={headerMenuAnchorEl}
+          open={Boolean(headerMenuAnchorEl)}
+          onClose={() => setHeaderMenuAnchorEl(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          {selectedChat && (
+            <>
+              <MenuItem onClick={() => {
+                if (pinnedChats.has(selectedChat.id)) {
+                  handleUnpinChat(selectedChat.id);
+                } else {
+                  handlePinChat(selectedChat.id);
+                }
+                setHeaderMenuAnchorEl(null);
+              }}>
+                <ListItemIcon>
+                  {pinnedChats.has(selectedChat.id) ? <PinIcon fontSize="small" /> : <PinOutlinedIcon fontSize="small" />}
+                </ListItemIcon>
+                <ListItemText>
+                  {pinnedChats.has(selectedChat.id) ? 'Unpin chat' : 'Pin chat'}
+                </ListItemText>
+              </MenuItem>
+              <MenuItem onClick={() => {
+                handleBlockUser(selectedChat.participant.id);
+                setHeaderMenuAnchorEl(null);
+              }}>
+                <ListItemIcon>
+                  <BlockIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Block user</ListItemText>
+              </MenuItem>
+            </>
+          )}
+        </Menu>
 
         {/* Create Chat Dialog */}
         <Dialog open={createChatDialog} onClose={() => setCreateChatDialog(false)} maxWidth="sm" fullWidth>
