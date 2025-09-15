@@ -68,6 +68,13 @@ export const usersAPI = {
   
   // Bulk create users
   createUsersBulk: (usersData) => api.post('/users/bulk', { users: usersData }),
+
+  // Bulk delete users
+  deleteUsersBulk: (userIds) => api.post('/users/bulk-delete', { userIds }),
+
+  // Reset passwords (strategy: 'dob' | 'specific')
+  resetPasswords: (userIds, strategy, password, requireChange = true) => 
+    api.post('/users/reset-password', { userIds, strategy, password, requireChange }),
   
   // Update user
   updateUser: (id, userData) => api.put(`/users/${id}`, userData),
@@ -288,6 +295,9 @@ export const scholarshipsAPI = {
   // Approve scholarship application
   approveScholarship: (scholarshipId, applicationId) => 
     api.post(`/scholarships/${scholarshipId}/applications/${applicationId}/approve`),
+
+  // Alumni contributions summary/list
+  getAlumniContributions: () => api.get('/alumni-contributions'),
 };
 
 // Freelancing API
@@ -303,6 +313,12 @@ export const freelancingAPI = {
   
   // Update freelancer profile
   updateFreelancerProfile: (profileData) => api.put('/freelancers/profile', profileData),
+
+  // Update availability (active/inactive)
+  setAvailability: (isActive) => api.post('/freelancers/availability', { isActive }),
+
+  // Admin: update freelancer status
+  updateFreelancerStatus: (id, status) => api.patch(`/freelancers/${id}/status`, { status }),
   
   // Get freelancer by ID
   getFreelancerById: (id) => api.get(`/freelancers/${id}`),

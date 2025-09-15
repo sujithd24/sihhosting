@@ -40,6 +40,8 @@ export const ROUTES = {
   STUDENT_MENTOR_BOT: '/student/mentor-bot',
   STUDENT_PROJECTS: '/student/projects',
   STUDENT_EVENTS: '/student/events',
+  STUDENT_SCHOLARSHIPS: '/student/scholarships',
+  STUDENT_PODS: '/student/pods',
 };
 
 // API endpoints

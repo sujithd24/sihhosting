@@ -228,6 +228,18 @@ const Sidebar = ({ open, onClose, userRole }) => {
             icon: <EventIcon />,
             path: ROUTES.STUDENT_EVENTS,
           },
+          {
+            key: 'scholarships',
+            text: 'Scholarships',
+            icon: <SchoolIcon />,
+            path: ROUTES.STUDENT_SCHOLARSHIPS,
+          },
+          {
+            key: 'pods',
+            text: 'Pods',
+            icon: <GroupIcon />,
+            path: ROUTES.STUDENT_PODS,
+          },
         ];
 
       default:

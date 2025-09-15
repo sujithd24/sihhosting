@@ -53,6 +53,11 @@ const AdminUsers = () => {
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [passwordStrategy, setPasswordStrategy] = useState('dob');
+  const [specificPassword, setSpecificPassword] = useState('');
+  const [requireChange, setRequireChange] = useState(true);
 
   // Load users data on component mount
   useEffect(() => {
@@ -147,6 +152,47 @@ const AdminUsers = () => {
   const handleAddUser = () => {
     setSelectedUser(null);
     setEditDialogOpen(true);
+  };
+
+  // Bulk delete
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      await usersAPI.deleteUsersBulk(selectedIds);
+      showNotification('Selected users deleted', 'success');
+      setSelectedIds([]);
+      loadUsers();
+    } catch (error) {
+      console.error('Bulk delete error:', error);
+      showNotification('Failed to delete selected users', 'error');
+    }
+  };
+
+  // Open reset password dialog
+  const openPasswordDialog = () => {
+    if (selectedIds.length === 0) {
+      showNotification('Select at least one user', 'warning');
+      return;
+    }
+    setPasswordStrategy('dob');
+    setSpecificPassword('');
+    setPasswordDialogOpen(true);
+  };
+
+  const handleResetPasswords = async () => {
+    try {
+      if (passwordStrategy === 'specific' && !specificPassword) {
+        showNotification('Enter a password or choose DOB strategy', 'warning');
+        return;
+      }
+      await usersAPI.resetPasswords(selectedIds, passwordStrategy, passwordStrategy === 'specific' ? specificPassword : undefined, requireChange);
+      showNotification('Passwords reset successfully', 'success');
+      setPasswordDialogOpen(false);
+    } catch (error) {
+      console.error('Reset passwords error:', error);
+      const msg = error.response?.data?.message || error.message || 'Failed to reset passwords';
+      showNotification(msg, 'error');
+    }
   };
 
   // Confirm action
@@ -326,12 +372,13 @@ const AdminUsers = () => {
   ];
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+    <Box sx={{ display: 'flex', maxHeight: '100vh' }}>
       {/* Sidebar */}
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
       <Box component="main" sx={{ flexGrow: 1, p: 3 }}>
+        <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -357,7 +404,7 @@ const AdminUsers = () => {
         </Box>
 
         {/* Filters */}
-        <Card sx={{ mb: 3 }}>
+        <Card sx={{ mb: 3, borderRadius: 2 }}>
           <CardContent>
             <Grid container spacing={2} alignItems="center">
               <Grid item xs={12} md={4}>
@@ -427,7 +474,7 @@ const AdminUsers = () => {
         </Card>
 
         {/* Users Table */}
-        <Card>
+        <Card sx={{ borderRadius: 2 }}>
           <CardContent>
             <Box sx={{ height: 600, width: '100%' }}>
               <DataGrid
@@ -439,6 +486,17 @@ const AdminUsers = () => {
                 loading={loading}
                 autoHeight
                 getRowId={(row) => row._id}
+                checkboxSelection
+                // Support both MUI v5 and v6 selection APIs
+                selectionModel={selectedIds}
+                onSelectionModelChange={(ids) => setSelectedIds(Array.isArray(ids) ? ids : [])}
+                rowSelectionModel={selectedIds}
+                onRowSelectionModelChange={(ids) => setSelectedIds(Array.isArray(ids) ? ids : [])}
+                density="comfortable"
+                disableColumnMenu
+                sx={{
+                  '& .MuiDataGrid-virtualScroller': { overflowX: 'auto' }
+                }}
               />
             </Box>
           </CardContent>
@@ -467,6 +525,61 @@ const AdminUsers = () => {
           type={confirmAction === 'delete' ? 'error' : 'warning'}
         />
 
+        {/* Bulk actions */}
+        <Box mt={2} display="flex" gap={1} alignItems="center">
+          <Typography variant="body2">Selected: {selectedIds.length}</Typography>
+          <Button variant="outlined" color="error" onClick={handleBulkDelete} disabled={selectedIds.length === 0}>
+            Delete Selected
+          </Button>
+          <Button variant="contained" onClick={openPasswordDialog} disabled={selectedIds.length === 0}>
+            Reset Passwords
+          </Button>
+        </Box>
+
+        {/* Password reset dialog */}
+        <Dialog open={passwordDialogOpen} onClose={() => setPasswordDialogOpen(false)} maxWidth="sm" fullWidth>
+          <DialogTitle>Reset Passwords</DialogTitle>
+          <DialogContent>
+            <Box display="flex" gap={2} mt={1}>
+              <FormControl fullWidth>
+                <InputLabel>Strategy</InputLabel>
+                <Select value={passwordStrategy} label="Strategy" onChange={(e) => setPasswordStrategy(e.target.value)}>
+                  <MenuItem value="dob">Use DOB (DDMMYYYY)</MenuItem>
+                  <MenuItem value="specific">Use Specific Password</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
+            {passwordStrategy === 'specific' && (
+              <Box mt={2}>
+                <TextField
+                  fullWidth
+                  type="text"
+                  label="New Password"
+                  value={specificPassword}
+                  onChange={(e) => setSpecificPassword(e.target.value)}
+                />
+              </Box>
+            )}
+            <Box mt={2}>
+              <FormControl fullWidth>
+                <InputLabel shrink>Require password change at next login</InputLabel>
+                <Select
+                  value={requireChange ? 'yes' : 'no'}
+                  label="Require password change at next login"
+                  onChange={(e) => setRequireChange(e.target.value === 'yes')}
+                >
+                  <MenuItem value="yes">Yes</MenuItem>
+                  <MenuItem value="no">No</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleResetPasswords} variant="contained">Apply</Button>
+          </DialogActions>
+        </Dialog>
+
         {/* Notification Snackbar */}
         <NotificationSnackbar
           open={notification.open}
@@ -474,6 +587,7 @@ const AdminUsers = () => {
           message={notification.message}
           type={notification.type}
         />
+        </Box>
       </Box>
     </Box>
   );

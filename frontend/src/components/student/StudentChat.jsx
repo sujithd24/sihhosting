@@ -86,20 +86,34 @@ const StudentChat = () => {
       newSocket.emit('join', user.id);
 
       // Listen for new messages
-      newSocket.on('new_message', (data) => {
+      newSocket.on('new_message', async (data) => {
         if (selectedChat && data.chatId === selectedChat.id) {
-          // Add message to current chat
+          // Decrypt if needed and add to current chat
+          let content = data.message.content;
+          if (data.message.isEncrypted) {
+            try {
+              const { decryptMessage } = await import('../../utils/messageUtils');
+              content = await decryptMessage(
+                data.message,
+                'student',
+                selectedChat.id,
+                user.id,
+                selectedChat.participant?.id
+              );
+            } catch (e) {
+              console.error('StudentChat socket decrypt error:', e);
+            }
+          }
           const newMessage = {
             id: data.message._id,
             senderId: data.message.sender._id,
             senderName: `${data.message.sender.firstName} ${data.message.sender.lastName}`,
             senderEmail: data.message.sender.email,
-            content: data.message.content,
+            content,
             timestamp: new Date(data.message.timestamp),
             type: data.message.sender._id === user.id ? 'sent' : 'received',
             isEncrypted: data.message.isEncrypted || false
           };
-          
           setMessages(prev => [...prev, newMessage]);
         }
       });

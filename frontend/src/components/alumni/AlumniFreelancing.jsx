@@ -66,6 +66,7 @@ const AlumniFreelancing = () => {
   const [selectedInquiry, setSelectedInquiry] = useState(null);
   const [profileData, setProfileData] = useState({});
   const [notification, setNotification] = useState({ open: false, message: '', type: 'info' });
+  const [skillsInput, setSkillsInput] = useState('');
 
   // Load freelancing data
   useEffect(() => {
@@ -199,20 +200,38 @@ const AlumniFreelancing = () => {
 
   const handleEditProfile = () => {
     setProfileData({ ...profile });
+    setSkillsInput('');
     setProfileDialogOpen(true);
   };
 
   const handleSaveProfile = async () => {
     try {
+      // Normalize payload to avoid casting errors on backend
+      const payload = {
+        title: (profileData.title || '').trim(),
+        description: (profileData.description || '').trim(),
+        skills: Array.isArray(profileData.skills)
+          ? profileData.skills
+          : (profileData.skills || '').split(',').map(s => s.trim()).filter(Boolean),
+        hourlyRate: Number(profileData.hourlyRate) || 0,
+        experience: (profileData.experience || '').trim(),
+        availability: profileData.availability || '',
+        responseTime: (profileData.responseTime || '').trim(),
+        languages: Array.isArray(profileData.languages)
+          ? profileData.languages
+          : (profileData.languages || []).filter(Boolean),
+        timezone: profileData.timezone || ''
+      };
+
       if (profile.id) {
         // Update existing profile
-        await freelancingAPI.updateFreelancerProfile(profileData);
-        setProfile({ ...profileData });
+        const res = await freelancingAPI.updateFreelancerProfile(payload);
+        setProfile({ ...profile, ...payload, id: res.data.freelancer?._id || profile.id });
         showNotification('Profile updated successfully!', 'success');
       } else {
         // Create new profile
-        const response = await freelancingAPI.createFreelancerProfile(profileData);
-        setProfile({ ...profileData, id: response.data.freelancer._id });
+        const response = await freelancingAPI.createFreelancerProfile(payload);
+        setProfile({ ...payload, id: response.data.freelancer._id });
         showNotification('Profile created successfully!', 'success');
       }
       setProfileDialogOpen(false);
@@ -220,6 +239,39 @@ const AlumniFreelancing = () => {
       console.error('Error saving profile:', error);
       showNotification('Failed to save profile', 'error');
     }
+  };
+
+  // Skills chip input helpers
+  const handleSkillsInputChange = (e) => {
+    setSkillsInput(e.target.value);
+  };
+
+  const commitSkillToken = () => {
+    const token = skillsInput.trim().replace(/,$/, '');
+    if (!token) return;
+    setProfileData(prev => ({
+      ...prev,
+      skills: Array.from(new Set([...(prev.skills || []), token]))
+    }));
+    setSkillsInput('');
+  };
+
+  const handleSkillsKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      commitSkillToken();
+    }
+    if (e.key === 'Backspace' && !skillsInput && (profileData.skills?.length || 0) > 0) {
+      // Remove last chip when input is empty
+      setProfileData(prev => ({ ...prev, skills: prev.skills.slice(0, -1) }));
+    }
+  };
+
+  const handleRemoveSkill = (index) => {
+    setProfileData(prev => ({
+      ...prev,
+      skills: prev.skills.filter((_, i) => i !== index)
+    }));
   };
 
   const handleViewInquiry = (inquiry) => {
@@ -247,11 +299,10 @@ const AlumniFreelancing = () => {
 
   const handleToggleAvailability = async () => {
     try {
-      setProfile(prev => ({ ...prev, isActive: !prev.isActive }));
-      showNotification(
-        profile.isActive ? 'Profile deactivated' : 'Profile activated',
-        'info'
-      );
+      const newActive = !profile.isActive;
+      const res = await freelancingAPI.setAvailability(newActive);
+      setProfile(prev => ({ ...prev, isActive: newActive, status: newActive ? 'active' : 'inactive' }));
+      showNotification(newActive ? 'Profile activated' : 'Profile deactivated', 'success');
     } catch (error) {
       console.error('Error toggling availability:', error);
       showNotification('Failed to update availability', 'error');
@@ -403,7 +454,7 @@ const AlumniFreelancing = () => {
                     <Typography variant="body2" color="text.secondary">
                       Total Earnings
                     </Typography>
-                    <Typography variant="body2">${profile.totalEarnings.toLocaleString()}</Typography>
+                    <Typography variant="body2">${(profile.totalEarnings ?? 0).toLocaleString()}</Typography>
                   </Box>
                 </CardContent>
               </Card>
@@ -474,7 +525,7 @@ const AlumniFreelancing = () => {
                           secondary={
                             <Box>
                               <Typography variant="body2" color="text.secondary">
-                                {project.client} • ${project.budget.toLocaleString()}
+                                {project.client} • ${(project.budget ?? 0).toLocaleString()}
                               </Typography>
                               <Box display="flex" alignItems="center" gap={1} mt={1}>
                                 <Chip
@@ -531,10 +582,10 @@ const AlumniFreelancing = () => {
                           secondary={
                             <Box>
                               <Typography variant="body2" color="text.secondary">
-                                {inquiry.clientName} • ${inquiry.budget.toLocaleString()}
+                                {inquiry.clientName} • ${(inquiry.budget ?? 0).toLocaleString()}
                               </Typography>
                               <Typography variant="caption" color="text.secondary">
-                                {inquiry.timeline} • {inquiry.receivedDate.toLocaleDateString()}
+                                {inquiry.timeline} • {inquiry.receivedDate ? inquiry.receivedDate.toLocaleDateString() : ''}
                               </Typography>
                               <Box display="flex" alignItems="center" gap={1} mt={1}>
                                 <Chip
@@ -612,14 +663,23 @@ const AlumniFreelancing = () => {
               <Grid item xs={12}>
                 <TextField
                   fullWidth
-                  label="Skills (comma-separated)"
-                  value={profileData.skills?.join(', ') || ''}
-                  onChange={(e) => {
-                    const skills = e.target.value.split(',').map(skill => skill.trim()).filter(skill => skill);
-                    setProfileData(prev => ({ ...prev, skills }));
-                  }}
-                  placeholder="React, Node.js, MongoDB"
+                  label="Add Skill"
+                  value={skillsInput}
+                  onChange={handleSkillsInputChange}
+                  onKeyDown={handleSkillsKeyDown}
+                  placeholder="Type a skill and press Enter or ,"
+                  helperText="Press Enter or comma to add. Backspace removes last."
                 />
+                <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                  {(profileData.skills || []).map((skill, index) => (
+                    <Chip
+                      key={`${skill}-${index}`}
+                      label={skill}
+                      onDelete={() => handleRemoveSkill(index)}
+                      size="small"
+                    />
+                  ))}
+                </Box>
               </Grid>
               <Grid item xs={12} sm={6}>
                 <FormControl fullWidth>
