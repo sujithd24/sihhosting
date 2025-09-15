@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Grid,
@@ -45,6 +46,7 @@ import RealTimeChat from '../shared/RealTimeChat';
  * Displays personal stats, recent activities, and quick actions
  */
 const AlumniDashboard = () => {
+  const navigate = useNavigate();
   // State management
   const { user } = useAuth();
   const [stats, setStats] = useState({
@@ -238,7 +240,7 @@ const AlumniDashboard = () => {
           <Box display="flex" alignItems="center" gap={2}>
             <Tooltip title="Messages">
               <IconButton 
-                onClick={handleChatOpen}
+                onClick={() => navigate('/alumni/chat')}
                 sx={{ 
                   bgcolor: 'secondary.main', 
                   color: 'white', 

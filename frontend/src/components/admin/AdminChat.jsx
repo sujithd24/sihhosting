@@ -378,6 +378,19 @@ const AdminChat = () => {
     try {
       await usersAPI.blockUser(userId);
       setBlockedUsers(prev => new Set(prev).add(userId));
+      // Update blocked users list immediately without reload
+      setBlockedUsersList(prev => {
+        const alreadyExists = prev.some(u => (u.id || u._id) === userId);
+        if (alreadyExists) return prev;
+        const participant = chats.find(c => c.participant.id === userId)?.participant;
+        const newEntry = {
+          id: userId,
+          name: participant?.name || 'Blocked User',
+          email: participant?.email || '',
+          blockedAt: new Date().toISOString(),
+        };
+        return [...prev, newEntry];
+      });
       showNotification('User blocked successfully', 'success');
       
       // Close the chat if the blocked user is currently selected
@@ -398,7 +411,7 @@ const AdminChat = () => {
         newSet.delete(userId);
         return newSet;
       });
-      setBlockedUsersList(prev => prev.filter(user => user.id !== userId));
+      setBlockedUsersList(prev => prev.filter(user => (user.id || user._id) !== userId));
       showNotification('User unblocked successfully', 'success');
     } catch (error) {
       console.error('Error unblocking user:', error);

@@ -172,7 +172,7 @@ const Sidebar = ({ open, onClose, userRole }) => {
           },
           {
             key: 'chat',
-            text: 'Chat',
+            text: 'Messages',
             icon: <ChatIcon />,
             path: ROUTES.ALUMNI_CHAT,
           },
