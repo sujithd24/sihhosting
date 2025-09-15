@@ -143,19 +143,27 @@ const AlumniChat = () => {
       newSocket.emit('join', user.id);
 
       // Listen for new messages
-      newSocket.on('new_message', (data) => {
+      newSocket.on('new_message', async (data) => {
         if (selectedChat && data.chatId === selectedChat.id) {
-          // Add message to current chat
+          // Decrypt if needed, then append
+          let content = data.message.content;
+          if (data.message.isEncrypted) {
+            try {
+              const chatKey = await generateChatKey(selectedChat.id, user.id, selectedChat.participant.id);
+              content = await decryptMessage(data.message.content, chatKey);
+            } catch (e) {
+              console.error('AlumniChat socket decrypt error:', e);
+            }
+          }
           const newMessage = {
             id: data.message._id,
             senderId: data.message.sender._id,
             senderName: `${data.message.sender.firstName} ${data.message.sender.lastName}`,
-            content: data.message.content,
+            content,
             timestamp: new Date(data.message.timestamp),
             type: data.message.sender._id === user.id ? 'sent' : 'received',
             isEncrypted: data.message.isEncrypted || false
           };
-          
           setMessages(prev => [...prev, newMessage]);
         }
       });
@@ -442,6 +450,10 @@ const AlumniChat = () => {
 
   const handleBlockUser = async (userId) => {
     try {
+      if (userId === user.id) {
+        showNotification('You cannot block yourself', 'error');
+        return;
+      }
       await usersAPI.blockUser(userId);
       setBlockedUsers(prev => new Set(prev).add(userId));
       showNotification('User blocked successfully', 'success');
@@ -501,8 +513,8 @@ const AlumniChat = () => {
   const filteredChats = chats
     .filter(chat => 
       !blockedUsers.has(chat.participant.id) && // Exclude blocked users
-      (chat.participant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-       chat.participant.email.toLowerCase().includes(searchTerm.toLowerCase()))
+      ((chat.participant.name || '').toLowerCase().includes((searchTerm || '').toLowerCase()) ||
+       (chat.participant.email || '').toLowerCase().includes((searchTerm || '').toLowerCase()))
     )
     .sort((a, b) => {
       // Sort pinned chats first, then by last message time

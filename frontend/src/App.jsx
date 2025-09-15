@@ -33,6 +33,8 @@ import StudentChat from './components/student/StudentChat';
 import StudentMentorBot from './components/student/StudentMentorBot';
 import StudentProjects from './components/student/StudentProjects';
 import StudentEvents from './components/student/StudentEvents';
+import StudentScholarships from './components/student/StudentScholarships';
+import StudentPods from './components/student/StudentPods';
 
 // Import protected route components
 import { 
@@ -77,6 +79,18 @@ const theme = createTheme({
           borderRadius: 12,
           boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
         },
+      },
+    },
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+        },
+      },
+    },
+    MuiContainer: {
+      defaultProps: {
+        maxWidth: 'lg',
       },
     },
   },
@@ -305,6 +319,22 @@ function App() {
               element={
                 <StudentRoute>
                   <StudentEvents />
+                </StudentRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.STUDENT_SCHOLARSHIPS} 
+              element={
+                <StudentRoute>
+                  <StudentScholarships />
+                </StudentRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.STUDENT_PODS} 
+              element={
+                <StudentRoute>
+                  <StudentPods />
                 </StudentRoute>
               } 
             />

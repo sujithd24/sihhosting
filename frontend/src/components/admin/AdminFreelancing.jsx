@@ -110,23 +110,14 @@ const AdminFreelancing = () => {
 
   const handleConfirmAction = async () => {
     try {
+      if (!selectedItem) return;
       if (confirmAction === 'approve') {
-        setFreelancers(prev => 
-          prev.map(f => 
-            f.id === selectedItem.id 
-              ? { ...f, status: 'active' }
-              : f
-          )
-        );
+        await freelancingAPI.updateFreelancerStatus(selectedItem.id, 'active');
+        setFreelancers(prev => prev.map(f => f.id === selectedItem.id ? { ...f, status: 'active' } : f));
         showNotification('Freelancer approved successfully', 'success');
       } else if (confirmAction === 'suspend') {
-        setFreelancers(prev => 
-          prev.map(f => 
-            f.id === selectedItem.id 
-              ? { ...f, status: 'inactive' }
-              : f
-          )
-        );
+        await freelancingAPI.updateFreelancerStatus(selectedItem.id, 'inactive');
+        setFreelancers(prev => prev.map(f => f.id === selectedItem.id ? { ...f, status: 'inactive' } : f));
         showNotification('Freelancer suspended', 'info');
       }
       setConfirmDialogOpen(false);
@@ -166,18 +157,25 @@ const AdminFreelancing = () => {
   };
 
   const filteredFreelancers = freelancers.filter(freelancer => {
-    const matchesSearch = freelancer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         freelancer.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         freelancer.skills.some(skill => skill.toLowerCase().includes(searchTerm.toLowerCase()));
+    const name = (freelancer.name || '').toLowerCase();
+    const email = (freelancer.email || '').toLowerCase();
+    const skillsArr = Array.isArray(freelancer.skills) ? freelancer.skills : [];
+    const q = (searchTerm || '').toLowerCase();
+    const matchesSearch = name.includes(q) ||
+                         email.includes(q) ||
+                         skillsArr.some(skill => (skill || '').toLowerCase().includes(q));
     const matchesStatus = statusFilter === 'all' || freelancer.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   const filteredProjects = projects.filter(project => {
-    const matchesSearch = project.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         project.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         project.client.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesType = typeFilter === 'all' || project.category.toLowerCase().includes(typeFilter.toLowerCase());
+    const title = (project.title || '').toLowerCase();
+    const desc = (project.description || '').toLowerCase();
+    const client = (project.client || '').toLowerCase();
+    const cat = (project.category || '').toLowerCase();
+    const q = (searchTerm || '').toLowerCase();
+    const matchesSearch = title.includes(q) || desc.includes(q) || client.includes(q);
+    const matchesType = typeFilter === 'all' || cat.includes((typeFilter || '').toLowerCase());
     return matchesSearch && matchesType;
   });
 
@@ -355,10 +353,10 @@ const AdminFreelancing = () => {
                       <TableCell>
                         <Box display="flex" alignItems="center" gap={2}>
                           <Avatar sx={{ bgcolor: 'primary.main' }}>
-                            {freelancer.name.charAt(0)}
+                            {(freelancer.name || freelancer.email || 'U').charAt(0)}
                           </Avatar>
                           <Box>
-                            <Typography variant="subtitle2">{freelancer.name}</Typography>
+                            <Typography variant="subtitle2">{freelancer.name || freelancer.email || 'Unknown'}</Typography>
                             <Typography variant="caption" color="text.secondary">
                               {freelancer.email}
                             </Typography>
@@ -367,12 +365,12 @@ const AdminFreelancing = () => {
                       </TableCell>
                       <TableCell>
                         <Box display="flex" flexWrap="wrap" gap={0.5}>
-                          {freelancer.skills.map((skill, index) => (
+                          {(Array.isArray(freelancer.skills) ? freelancer.skills : []).map((skill, index) => (
                             <Chip key={index} label={skill} size="small" />
                           ))}
                         </Box>
                       </TableCell>
-                      <TableCell>${freelancer.hourlyRate}/hr</TableCell>
+                      <TableCell>${(freelancer.hourlyRate ?? 0)}/hr</TableCell>
                       <TableCell>{freelancer.experience}</TableCell>
                       <TableCell>{freelancer.completedProjects}</TableCell>
                       <TableCell>{freelancer.rating}/5</TableCell>

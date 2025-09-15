@@ -532,13 +532,35 @@ const AlumniContribution = mongoose.model('AlumniContribution', alumniContributi
 // Freelancer Profile Schema
 const freelancerProfileSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  // Core
+  title: String,
+  description: String,
   skills: [String],
-  hourlyRate: Number,
+  hourlyRate: { type: Number, default: 0 },
   experience: String,
+  availability: String,
+  responseTime: String,
+  languages: [String],
+  timezone: String,
+  // Metrics
   completedProjects: { type: Number, default: 0 },
+  totalEarnings: { type: Number, default: 0 },
   rating: { type: Number, default: 0 },
+  // Misc
+  education: String,
+  location: String,
+  certifications: [String],
+  portfolio: [
+    {
+      title: String,
+      description: String,
+      url: String,
+    }
+  ],
+  // Status
   status: { type: String, enum: ['pending', 'active', 'inactive'], default: 'pending' },
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
 });
 
 const FreelancerProfile = mongoose.model('FreelancerProfile', freelancerProfileSchema);
@@ -1527,36 +1549,58 @@ app.get('/api/events', authenticateToken, async (req, res) => {
 
     // Add registration counts and user registration status to each event
     const eventsWithRegistrationInfo = await Promise.all(
-      events.map(async (event) => {
-        const registrationCount = await EventRegistration.countDocuments({ 
-          event: event._id, 
-          status: 'registered' 
-        });
-        
-        const userRegistration = await EventRegistration.findOne({ 
-          user: userId, 
-          event: event._id,
-          status: 'registered'
-        });
+      events.map(async (evt) => {
+        try {
+          const registrationCount = await EventRegistration.countDocuments({ 
+            event: evt._id, 
+            status: 'registered' 
+          });
+          
+          const userRegistration = await EventRegistration.findOne({ 
+            user: userId, 
+            event: evt._id,
+            status: 'registered'
+          });
 
-        // Check for same-day conflicts
-        const eventDate = new Date(event.date);
-        const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
-        const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
+          // Safe date handling
+          const hasDate = !!evt.date;
+          let hasSameDayConflict = false;
+          let conflictingEvent = null;
+          if (hasDate) {
+            const eventDate = new Date(evt.date);
+            const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+            const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
+            const sameDay = userRegistrations.find(registration => {
+              const regEvt = registration.event;
+              if (!regEvt || !regEvt.date) return false;
+              const registeredEventDate = new Date(regEvt.date);
+              return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
+            });
+            hasSameDayConflict = !!sameDay && !userRegistration;
+            conflictingEvent = sameDay ? sameDay.event?.title || null : null;
+          }
 
-        const sameDayConflict = userRegistrations.find(registration => {
-          const registeredEventDate = new Date(registration.event.date);
-          return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
-        });
+          const max = Number.isFinite(Number(evt.maxParticipants)) ? Number(evt.maxParticipants) : Infinity;
 
-        return {
-          ...event.toObject(),
-          currentParticipants: registrationCount,
-          isRegistered: !!userRegistration,
-          isFull: registrationCount >= event.maxParticipants,
-          hasSameDayConflict: !!sameDayConflict && !userRegistration,
-          conflictingEvent: sameDayConflict ? sameDayConflict.event.title : null
-        };
+          return {
+            ...evt.toObject(),
+            currentParticipants: registrationCount,
+            isRegistered: !!userRegistration,
+            isFull: registrationCount >= max && max !== Infinity,
+            hasSameDayConflict,
+            conflictingEvent
+          };
+        } catch (innerErr) {
+          console.error('Error enriching event', evt?._id, innerErr);
+          return {
+            ...evt.toObject(),
+            currentParticipants: 0,
+            isRegistered: false,
+            isFull: false,
+            hasSameDayConflict: false,
+            conflictingEvent: null
+          };
+        }
       })
     );
 
@@ -1790,7 +1834,9 @@ app.post('/api/events/:id/register', authenticateToken, async (req, res) => {
 
     // Check if any of the registered events are on the same day
     const sameDayRegistration = userRegistrations.find(registration => {
-      const registeredEventDate = new Date(registration.event.date);
+      const regEvt = registration.event;
+      if (!regEvt || !regEvt.date) return false;
+      const registeredEventDate = new Date(regEvt.date);
       return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
     });
 
@@ -2648,6 +2694,27 @@ app.patch('/api/freelancers/:id/status', authenticateToken, async (req, res) => 
   }
 });
 
+// Toggle active availability for current user
+app.post('/api/freelancers/availability', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { isActive } = req.body; // boolean
+    const status = isActive ? 'active' : 'inactive';
+    const freelancer = await FreelancerProfile.findOneAndUpdate(
+      { user: userId },
+      { status, updatedAt: new Date() },
+      { new: true }
+    );
+    if (!freelancer) {
+      return res.status(404).json({ message: 'Freelancer profile not found' });
+    }
+    res.json({ success: true, freelancer });
+  } catch (error) {
+    console.error('Update availability error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get current user's freelancer profile
 app.get('/api/freelancers/profile', authenticateToken, async (req, res) => {
   try {
@@ -2669,6 +2736,25 @@ app.get('/api/freelancers/profile', authenticateToken, async (req, res) => {
     });
   } catch (error) {
     console.error('Get freelancer profile error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Update current user's freelancer profile (create if missing)
+app.put('/api/freelancers/profile', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const update = { ...req.body, user: userId };
+    const options = { new: true, upsert: true, setDefaultsOnInsert: true };
+    const freelancer = await FreelancerProfile.findOneAndUpdate(
+      { user: userId },
+      update,
+      options
+    ).populate('user', 'firstName lastName email company position');
+
+    res.json({ success: true, freelancer });
+  } catch (error) {
+    console.error('Update freelancer profile error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -3414,9 +3500,10 @@ app.post('/api/chat/:chatId/messages', authenticateToken, async (req, res) => {
           sender: {
             _id: senderId,
             firstName: req.user.firstName,
-            lastName: req.user.lastName
+            lastName: req.user.lastName,
+            email: req.user.email
           },
-          content: isEncrypted ? '[Encrypted Message]' : originalContent,
+          content: isEncrypted ? content : originalContent,
           timestamp: message.timestamp,
           isEncrypted: isEncrypted || false
         }
@@ -3446,6 +3533,77 @@ app.post('/api/chat/:chatId/messages', authenticateToken, async (req, res) => {
   }
 });
 
+// Bulk delete users (Admin only)
+app.post('/api/users/bulk-delete', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    const { userIds } = req.body;
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ message: 'userIds is required' });
+    }
+    const result = await User.deleteMany({ _id: { $in: userIds } });
+    res.json({ success: true, deletedCount: result.deletedCount || 0 });
+  } catch (error) {
+    console.error('Bulk delete users error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Reset passwords for users (Admin only)
+// Body: { userIds: [], strategy: 'dob' | 'specific', password?: '...' }
+app.post('/api/users/reset-password', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    const { userIds, strategy, password, requireChange } = req.body;
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      return res.status(400).json({ message: 'userIds is required' });
+    }
+    if (!strategy || !['dob', 'specific'].includes(strategy)) {
+      return res.status(400).json({ message: 'Invalid strategy' });
+    }
+
+    const users = await User.find({ _id: { $in: userIds } });
+    const updates = [];
+    for (const u of users) {
+      let newPlain = '';
+      if (strategy === 'specific') {
+        if (!password) {
+          return res.status(400).json({ message: 'password is required for specific strategy' });
+        }
+        newPlain = password;
+      } else if (strategy === 'dob') {
+        // Format DOB as DDMMYYYY
+        if (!u.dob) {
+          // Skip if no dob
+          continue;
+        }
+        const d = new Date(u.dob);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        newPlain = `${dd}${mm}${yyyy}`;
+      }
+      const bcrypt = require('bcryptjs');
+      const salt = await bcrypt.genSalt(10);
+      const hash = await bcrypt.hash(newPlain, salt);
+      updates.push({ id: u._id, pwd: hash });
+    }
+    const bulk = updates.map(up => ({
+      updateOne: { filter: { _id: up.id }, update: { $set: { password: up.pwd, mustChangePassword: requireChange !== false } } }
+    }));
+    if (bulk.length > 0) {
+      await User.bulkWrite(bulk);
+    }
+    res.json({ success: true, updated: bulk.length });
+  } catch (error) {
+    console.error('Reset passwords error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
 // Pin/Unpin Chat API endpoints
 app.post('/api/chat/:chatId/pin', authenticateToken, async (req, res) => {
   try {

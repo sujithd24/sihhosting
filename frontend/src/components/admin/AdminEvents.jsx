@@ -220,7 +220,7 @@ const AdminEvents = () => {
       <Sidebar open={true} userRole="admin" />
 
       {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3,maxWidth: 'calc(100vw - 280px)' }}>
+      <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 }, maxWidth: 'calc(100vw - 280px)' }}>
         {/* Header */}
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -304,8 +304,8 @@ const AdminEvents = () => {
         {/* Events Table */}
         <Card>
           <CardContent>
-            <TableContainer component={Paper}>
-              <Table>
+            <TableContainer component={Paper} sx={{ width: '100%', overflowX: 'auto' }}>
+              <Table sx={{ minWidth: 900 }}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Event</TableCell>

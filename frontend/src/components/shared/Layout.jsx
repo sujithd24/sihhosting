@@ -3,6 +3,7 @@ import { Box, AppBar, Toolbar, Typography, IconButton, Avatar, Menu, MenuItem, D
 import { AccountCircle, Logout, Settings, Notifications } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import Sidebar from './Sidebar';
 
 /**
  * Main layout component that wraps all dashboard pages
@@ -68,10 +69,13 @@ const Layout = ({ children, title = "Dashboard" }) => {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {/* Top App Bar */}
-      <AppBar position="static" elevation={1}>
-        <Toolbar>
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <Sidebar open userRole={user?.role} />
+
+      <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+        {/* Top App Bar */}
+        <AppBar position="static" elevation={1}>
+          <Toolbar>
           {/* App Title */}
           <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
             Alumni Network Platform
@@ -139,19 +143,20 @@ const Layout = ({ children, title = "Dashboard" }) => {
               Logout
             </MenuItem>
           </Menu>
-        </Toolbar>
-      </AppBar>
+          </Toolbar>
+        </AppBar>
 
-      {/* Page Title */}
-      <Box sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', px: 3, py: 2 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
-          {title}
-        </Typography>
-      </Box>
+        {/* Page Title */}
+        <Box sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', px: 3, py: 2 }}>
+          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
+            {title}
+          </Typography>
+        </Box>
 
-      {/* Main Content */}
-      <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default' }}>
-        {children}
+        {/* Main Content */}
+        <Box component="main" sx={{ flexGrow: 1, bgcolor: 'background.default' }}>
+          {children}
+        </Box>
       </Box>
     </Box>
   );

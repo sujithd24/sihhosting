@@ -17,6 +17,8 @@ import {
   Divider,
   Rating,
   Alert,
+  LinearProgress,
+  Skeleton,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -39,7 +41,7 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
 import { experiencesAPI } from '../../services/api';
-import Layout from '../shared/Layout';
+import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
 
 /**
@@ -253,8 +255,11 @@ const AlumniExperiences = () => {
   };
 
   return (
-    <Layout>
-      <Box sx={{ p: 3 }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <Sidebar open={true} userRole="alumni" />
+
+      <Box sx={{ p: 3, flexGrow: 1 }}>
+        <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Typography variant="h4" gutterBottom>
             Alumni Experiences
@@ -292,10 +297,34 @@ const AlumniExperiences = () => {
         </Box>
 
         {/* Experiences Grid */}
+        {loading && (
+          <Box sx={{ mb: 2 }}>
+            <LinearProgress />
+          </Box>
+        )}
+
+        {loading && (
+          <Grid container spacing={3}>
+            {[...Array(6)].map((_, idx) => (
+              <Grid item xs={12} md={6} lg={4} key={idx}>
+                <Card>
+                  <CardContent>
+                    <Skeleton variant="text" width="60%" height={28} />
+                    <Skeleton variant="text" width="30%" />
+                    <Skeleton variant="rectangular" height={90} sx={{ my: 2, borderRadius: 1 }} />
+                    <Skeleton variant="text" width="40%" />
+                    <Skeleton variant="text" width="80%" />
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
+
         <Grid container spacing={3}>
           {filteredExperiences.map((experience) => (
             <Grid item xs={12} md={6} lg={4} key={experience._id}>
-              <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column', transition: 'box-shadow .2s ease', '&:hover': { boxShadow: 6 } }}>
                 <CardContent sx={{ flexGrow: 1 }}>
                   {/* Header */}
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
@@ -601,8 +630,9 @@ const AlumniExperiences = () => {
           type={notification.type}
           onClose={handleNotificationClose}
         />
+        </Box>
       </Box>
-    </Layout>
+    </Box>
   );
 };
 

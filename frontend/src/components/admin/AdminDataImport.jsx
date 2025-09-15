@@ -41,7 +41,8 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
 import { usersAPI } from '../../services/api';
-import Layout from '../shared/Layout';
+import Sidebar from '../shared/Sidebar';
+
 
 /**
  * Admin Data Import Component
@@ -302,7 +303,10 @@ const AdminDataImport = () => {
       // Prepare user data for bulk creation
       const usersData = extractedData.map(userData => ({
         ...userData,
-        password: 'defaultPassword123', // Default password, should be changed on first login
+        // Default password from DOB if available in YYYY-MM-DD or similar
+        password: userData.dob
+          ? (() => { try { const d = new Date(userData.dob); const dd = String(d.getDate()).padStart(2,'0'); const mm = String(d.getMonth()+1).padStart(2,'0'); const yyyy = d.getFullYear(); return `${dd}${mm}${yyyy}`; } catch { return 'Default@123'; } })()
+          : 'Default@123',
         status: 'active'
       }));
 
@@ -336,8 +340,10 @@ const AdminDataImport = () => {
   };
 
   return (
-    <Layout>
-      <Box sx={{ p: 3 }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', width: '100%' }}>
+      <Sidebar open={true} userRole="admin" />
+      <Box sx={{ p: 3 , width: '100%' }}>
+        
         <Typography variant="h4" gutterBottom>
           Data Import
         </Typography>
@@ -370,7 +376,7 @@ const AdminDataImport = () => {
       <Grid container spacing={3}>
         {/* File Upload Section */}
         <Grid item xs={12} md={6}>
-          <Card>
+          <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 <FileIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
@@ -428,6 +434,9 @@ const AdminDataImport = () => {
                   <Typography variant="body2" sx={{ mt: 1 }}>
                     Processing... {uploadProgress}%
                   </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Parsing {fileType.toUpperCase()} file and extracting user records
+                  </Typography>
                 </Box>
               )}
 
@@ -455,7 +464,7 @@ const AdminDataImport = () => {
 
         {/* Extracted Data Section */}
         <Grid item xs={12} md={6}>
-          <Card>
+          <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 <DatabaseIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
@@ -472,7 +481,7 @@ const AdminDataImport = () => {
                     />
                   </Box>
                   
-                  <List sx={{ maxHeight: 300, overflow: 'auto' }}>
+                  <List sx={{ maxHeight: 300, overflow: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     {extractedData.slice(0, 10).map((user, index) => (
                       <ListItem key={index} divider>
                         <ListItemText
@@ -617,7 +626,7 @@ const AdminDataImport = () => {
         </DialogActions>
       </Dialog>
       </Box>
-    </Layout>
+    </Box>
   );
 };
 

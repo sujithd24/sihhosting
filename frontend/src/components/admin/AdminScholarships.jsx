@@ -156,8 +156,10 @@ const AdminScholarships = () => {
   };
 
   const filteredScholarships = scholarships.filter(scholarship => {
-    const matchesSearch = scholarship.studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         scholarship.studentEmail.toLowerCase().includes(searchTerm.toLowerCase());
+    const name = (scholarship.studentName || '').toLowerCase();
+    const email = (scholarship.studentEmail || '').toLowerCase();
+    const q = (searchTerm || '').toLowerCase();
+    const matchesSearch = name.includes(q) || email.includes(q);
     const matchesStatus = statusFilter === 'all' || scholarship.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -319,7 +321,7 @@ const AdminScholarships = () => {
                     <TableRow key={scholarship.id}>
                       <TableCell>{scholarship.studentName}</TableCell>
                       <TableCell>{scholarship.studentEmail}</TableCell>
-                      <TableCell>${scholarship.amount.toLocaleString()}</TableCell>
+                      <TableCell>${(scholarship.amount ?? 0).toLocaleString()}</TableCell>
                       <TableCell>{scholarship.reason}</TableCell>
                       <TableCell>{scholarship.gpa}</TableCell>
                       <TableCell>
@@ -330,7 +332,7 @@ const AdminScholarships = () => {
                         />
                       </TableCell>
                       <TableCell>
-                        {scholarship.appliedDate.toLocaleDateString()}
+                        {scholarship.appliedDate ? new Date(scholarship.appliedDate).toLocaleDateString() : ''}
                       </TableCell>
                       <TableCell>
                         {scholarship.status === 'pending' && (
@@ -384,20 +386,20 @@ const AdminScholarships = () => {
                 </TableHead>
                 <TableBody>
                   {alumniContributions.map((contribution) => (
-                    <TableRow key={contribution.id}>
-                      <TableCell>{contribution.alumniName}</TableCell>
-                      <TableCell>{contribution.alumniEmail}</TableCell>
-                      <TableCell>${contribution.amount.toLocaleString()}</TableCell>
-                      <TableCell>{contribution.purpose}</TableCell>
+                    <TableRow key={contribution.id || contribution._id}>
+                      <TableCell>{contribution.alumniName || contribution.alumni?.firstName + ' ' + contribution.alumni?.lastName || ''}</TableCell>
+                      <TableCell>{contribution.alumniEmail || contribution.alumni?.email || ''}</TableCell>
+                      <TableCell>${(contribution.amount ?? 0).toLocaleString()}</TableCell>
+                      <TableCell>{contribution.purpose || ''}</TableCell>
                       <TableCell>
                         <Chip
-                          label={contribution.status}
-                          color={contribution.status === 'completed' ? 'success' : 'warning'}
+                          label={contribution.status || 'pending'}
+                          color={(contribution.status || 'pending') === 'completed' ? 'success' : 'warning'}
                           size="small"
                         />
                       </TableCell>
                       <TableCell>
-                        {contribution.contributedDate.toLocaleDateString()}
+                        {contribution.contributedAt ? new Date(contribution.contributedAt).toLocaleDateString() : (contribution.contributedDate ? new Date(contribution.contributedDate).toLocaleDateString() : '')}
                       </TableCell>
                     </TableRow>
                   ))}
