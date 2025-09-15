@@ -325,12 +325,12 @@ const Signup = () => {
                     onChange={handleChange}
                     label="Select Your Role"
                   >
-                    <MenuItem value={USER_ROLES.ADMIN}>
+                    {/* <MenuItem value={USER_ROLES.ADMIN}>
                       <Box display="flex" alignItems="center" gap={1}>
                         <AdminIcon color="primary" />
                         <Typography>Admin</Typography>
                       </Box>
-                    </MenuItem>
+                    </MenuItem> */}
                     <MenuItem value={USER_ROLES.ALUMNI}>
                       <Box display="flex" alignItems="center" gap={1}>
                         <WorkIcon color="primary" />

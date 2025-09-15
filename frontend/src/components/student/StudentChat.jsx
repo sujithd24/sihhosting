@@ -30,12 +30,15 @@ import {
   Send as SendIcon,
   Chat as ChatIcon,
   Person as PersonIcon,
-  VideoCall as VideoCallIcon,
   MoreVert as MoreVertIcon,
   Search as SearchIcon,
   Add as AddIcon,
   Close as CloseIcon,
+  Block as BlockIcon,
+  PushPin as PinIcon,
+  PushPinOutlined as PinOutlinedIcon,
 } from '@mui/icons-material';
+import { Menu, ListItemIcon } from '@mui/material';
 import { io } from 'socket.io-client';
 import { chatAPI, usersAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -65,6 +68,13 @@ const StudentChat = () => {
   const [selectedParticipant, setSelectedParticipant] = useState(null);
   const [availableUsers, setAvailableUsers] = useState([]);
   const [socket, setSocket] = useState(null);
+  const [blockedUsers, setBlockedUsers] = useState(new Set());
+  const [pinnedChats, setPinnedChats] = useState(new Set());
+  const [blockedUsersDialog, setBlockedUsersDialog] = useState(false);
+  const [blockedUsersList, setBlockedUsersList] = useState([]);
+  const [listMenuAnchorEl, setListMenuAnchorEl] = useState(null);
+  const [listMenuContext, setListMenuContext] = useState({ chatId: null, participantId: null });
+  const [headerMenuAnchorEl, setHeaderMenuAnchorEl] = useState(null);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -114,6 +124,8 @@ const StudentChat = () => {
   useEffect(() => {
     if (user) {
       loadChats();
+      loadPinnedChats();
+      loadBlockedUsers();
     }
   }, [user]);
 
@@ -174,6 +186,83 @@ const StudentChat = () => {
     }
   };
 
+  const loadPinnedChats = async () => {
+    try {
+      const response = await chatAPI.getPinnedChats();
+      const ids = new Set((response.data?.pinnedChats || []).map(pin => pin.chatId || pin.id || pin._id));
+      setPinnedChats(ids);
+    } catch (error) {
+      console.error('Error loading pinned chats:', error);
+    }
+  };
+
+  const loadBlockedUsers = async () => {
+    try {
+      const response = await usersAPI.getBlockedUsers();
+      const list = response.data?.blockedUsers || [];
+      setBlockedUsers(new Set(list.map(u => u.id || u._id)));
+      setBlockedUsersList(list);
+    } catch (error) {
+      console.error('Error loading blocked users:', error);
+    }
+  };
+
+  const handleBlockUser = async (userId) => {
+    try {
+      await usersAPI.blockUser(userId);
+      setBlockedUsers(prev => new Set(prev).add(userId));
+      setBlockedUsersList(prev => prev.some(u => (u.id || u._id) === userId) ? prev : [...prev, { id: userId, name: 'Blocked User', email: '', blockedAt: new Date().toISOString() }]);
+      showNotification('User blocked successfully', 'success');
+      if (selectedChat && selectedChat.participant.id === userId) {
+        setSelectedChat(null);
+      }
+    } catch (error) {
+      console.error('Error blocking user:', error);
+      showNotification('Failed to block user', 'error');
+    }
+  };
+
+  const handleUnblockUser = async (userId) => {
+    try {
+      await usersAPI.unblockUser(userId);
+      setBlockedUsers(prev => {
+        const next = new Set(prev);
+        next.delete(userId);
+        return next;
+      });
+      setBlockedUsersList(prev => prev.filter(u => (u.id || u._id) !== userId));
+      showNotification('User unblocked successfully', 'success');
+    } catch (error) {
+      console.error('Error unblocking user:', error);
+      showNotification('Failed to unblock user', 'error');
+    }
+  };
+
+  const handlePinChat = async (chatId) => {
+    try {
+      await chatAPI.pinChat(chatId);
+      setPinnedChats(prev => new Set(prev).add(chatId));
+      showNotification('Chat pinned successfully', 'success');
+    } catch (error) {
+      console.error('Error pinning chat:', error);
+      showNotification('Failed to pin chat', 'error');
+    }
+  };
+
+  const handleUnpinChat = async (chatId) => {
+    try {
+      await chatAPI.unpinChat(chatId);
+      setPinnedChats(prev => {
+        const next = new Set(prev);
+        next.delete(chatId);
+        return next;
+      });
+      showNotification('Chat unpinned successfully', 'success');
+    } catch (error) {
+      console.error('Error unpinning chat:', error);
+      showNotification('Failed to unpin chat', 'error');
+    }
+  };
    const loadMessages = async (chatId) => {
      try {
        // Load messages from API
@@ -337,11 +426,16 @@ const StudentChat = () => {
 
   const filteredChats = chats
     .filter(chat => 
+      !blockedUsers.has(chat.participant.id) &&
       (chat.participant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
        chat.participant.email.toLowerCase().includes(searchTerm.toLowerCase()))
     )
     .sort((a, b) => {
-      // Sort by last message time
+      // Sort pinned first, then by last message time
+      const aPinned = pinnedChats.has(a.id);
+      const bPinned = pinnedChats.has(b.id);
+      if (aPinned && !bPinned) return -1;
+      if (!aPinned && bPinned) return 1;
       const aTime = a.lastMessageTime ? new Date(a.lastMessageTime) : new Date(0);
       const bTime = b.lastMessageTime ? new Date(b.lastMessageTime) : new Date(0);
       return bTime - aTime;
@@ -387,30 +481,180 @@ const StudentChat = () => {
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
             Messages
           </Typography>
-           <Box sx={{ display: 'flex', gap: 2 }}>
-             <Button
-               variant="contained"
-               startIcon={<AddIcon />}
-               onClick={handleCreateChat}
-             >
-               New Chat
-             </Button>
-             <Button
-               variant="outlined"
-               onClick={() => {
-                 console.log('=== DEBUG: Current messages ===');
-                 console.log('Messages state:', messages);
-                 console.log('Selected chat:', selectedChat);
-                 if (selectedChat) {
-                   console.log('Selected chat ID:', selectedChat.id);
-                 }
-               }}
-             >
-               Debug Messages
-             </Button>
-           </Box>
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={handleCreateChat}
+            >
+              New Chat
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<BlockIcon />}
+              onClick={() => setBlockedUsersDialog(true)}
+              color="error"
+            >
+              Blocked Users ({blockedUsersList.length})
+            </Button>
+            {/* <Button
+              variant="outlined"
+              onClick={() => {
+                console.log('=== DEBUG: Current messages ===');
+                console.log('Messages state:', messages);
+                console.log('Selected chat:', selectedChat);
+                if (selectedChat) {
+                  console.log('Selected chat ID:', selectedChat.id);
+                }
+              }}
+            >
+              Debug Messages
+            </Button> */}
+          </Box>
         </Box>
 
+        {/* List item More menu */}
+        <Menu
+          anchorEl={listMenuAnchorEl}
+          open={Boolean(listMenuAnchorEl)}
+          onClose={() => { setListMenuAnchorEl(null); setListMenuContext({ chatId: null, participantId: null }); }}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <MenuItem onClick={() => {
+            if (!listMenuContext.chatId) return;
+            if (pinnedChats.has(listMenuContext.chatId)) {
+              handleUnpinChat(listMenuContext.chatId);
+            } else {
+              handlePinChat(listMenuContext.chatId);
+            }
+            setListMenuAnchorEl(null);
+          }}>
+            <ListItemIcon>
+              {pinnedChats.has(listMenuContext.chatId) ? <PinIcon fontSize="small" /> : <PinOutlinedIcon fontSize="small" />}
+            </ListItemIcon>
+            <ListItemText>
+              {pinnedChats.has(listMenuContext.chatId) ? 'Unpin chat' : 'Pin chat'}
+            </ListItemText>
+          </MenuItem>
+          <MenuItem onClick={() => {
+            if (listMenuContext.participantId) {
+              handleBlockUser(listMenuContext.participantId);
+            }
+            setListMenuAnchorEl(null);
+          }}>
+            <ListItemIcon>
+              <BlockIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Block user</ListItemText>
+          </MenuItem>
+        </Menu>
+
+        {/* Header More menu */}
+        <Menu
+          anchorEl={headerMenuAnchorEl}
+          open={Boolean(headerMenuAnchorEl)}
+          onClose={() => setHeaderMenuAnchorEl(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          {selectedChat && (
+            <>
+              <MenuItem onClick={() => {
+                if (pinnedChats.has(selectedChat.id)) {
+                  handleUnpinChat(selectedChat.id);
+                } else {
+                  handlePinChat(selectedChat.id);
+                }
+                setHeaderMenuAnchorEl(null);
+              }}>
+                <ListItemIcon>
+                  {pinnedChats.has(selectedChat.id) ? <PinIcon fontSize="small" /> : <PinOutlinedIcon fontSize="small" />}
+                </ListItemIcon>
+                <ListItemText>
+                  {pinnedChats.has(selectedChat.id) ? 'Unpin chat' : 'Pin chat'}
+                </ListItemText>
+              </MenuItem>
+              <MenuItem onClick={() => {
+                handleBlockUser(selectedChat.participant.id);
+                setHeaderMenuAnchorEl(null);
+              }}>
+                <ListItemIcon>
+                  <BlockIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Block user</ListItemText>
+              </MenuItem>
+            </>
+          )}
+        </Menu>
+
+        {/* Blocked Users Dialog */}
+        <Dialog 
+          open={blockedUsersDialog} 
+          onClose={() => setBlockedUsersDialog(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>
+            <Box display="flex" justifyContent="space-between" alignItems="center">
+              <Typography variant="h6">Blocked Users</Typography>
+              <IconButton onClick={() => setBlockedUsersDialog(false)}>
+                <CloseIcon />
+              </IconButton>
+            </Box>
+          </DialogTitle>
+          <DialogContent>
+            {blockedUsersList.length === 0 ? (
+              <Box textAlign="center" py={4}>
+                <BlockIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
+                <Typography variant="h6" color="text.secondary">
+                  No blocked users
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Users you block will appear here
+                </Typography>
+              </Box>
+            ) : (
+              <List>
+                {blockedUsersList.map((blockedUser) => (
+                  <ListItem key={blockedUser.id || blockedUser._id}>
+                    <ListItemAvatar>
+                      <Avatar sx={{ bgcolor: 'error.main' }}>
+                        {(blockedUser.name || blockedUser.email || '?').charAt(0)}
+                      </Avatar>
+                    </ListItemAvatar>
+                    <ListItemText
+                      primary={blockedUser.name || blockedUser.email || 'Blocked user'}
+                      secondary={
+                        <Box>
+                          {blockedUser.email && (
+                            <Typography component="div" variant="body2" color="text.secondary">
+                              {blockedUser.email}
+                            </Typography>
+                          )}
+                          {blockedUser.blockedAt && (
+                            <Typography component="div" variant="caption" color="text.secondary">
+                              Blocked on {new Date(blockedUser.blockedAt).toLocaleDateString()}
+                            </Typography>
+                          )}
+                        </Box>
+                      }
+                    />
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      size="small"
+                      onClick={() => handleUnblockUser(blockedUser.id || blockedUser._id)}
+                      sx={{ ml: 2 }}
+                    >
+                      Unblock
+                    </Button>
+                  </ListItem>
+                ))}
+              </List>
+            )}
+          </DialogContent>
+        </Dialog>
         {loading && <LinearProgress sx={{ mb: 2 }} />}
 
         <Box sx={{ display: 'flex', height: '70vh', gap: 2 }}>
@@ -438,11 +682,14 @@ const StudentChat = () => {
                       onClick={() => setSelectedChat(chat)}
                       sx={{
                         '&.Mui-selected': {
-                          bgcolor: 'primary.main',
-                          color: 'primary.contrastText',
+                          bgcolor: 'grey.200',
+                          color: 'inherit',
                           '&:hover': {
-                            bgcolor: 'primary.dark',
+                            bgcolor: 'grey.300',
                           },
+                        },
+                        '&:hover': {
+                          bgcolor: 'grey.100',
                         },
                       }}
                     >
@@ -451,26 +698,19 @@ const StudentChat = () => {
                           <Avatar sx={{ bgcolor: 'primary.main' }}>
                             {chat.participant.name.charAt(0)}
                           </Avatar>
-                          <Box
-                            sx={{
-                              position: 'absolute',
-                              bottom: 0,
-                              right: 0,
-                              width: 12,
-                              height: 12,
-                              borderRadius: '50%',
-                              bgcolor: getStatusColor(chat.participant.status) + '.main',
-                              border: '2px solid white',
-                            }}
-                          />
                         </Box>
                       </ListItemAvatar>
                       <ListItemText
                         primary={
                           <Box display="flex" justifyContent="space-between" alignItems="center">
-                            <Typography component="div" variant="subtitle2">
-                              {chat.participant.name}
-                            </Typography>
+                            <Box display="flex" alignItems="center" gap={0.5}>
+                              <Typography component="div" variant="subtitle2">
+                                {chat.participant.name}
+                              </Typography>
+                              {pinnedChats.has(chat.id) && (
+                                <PinIcon fontSize="small" sx={{ color: 'primary.main' }} />
+                              )}
+                            </Box>
                             <Typography component="div" variant="caption">
                               {formatMessageTime(chat.lastMessageTime)}
                             </Typography>
@@ -507,6 +747,18 @@ const StudentChat = () => {
                           </Box>
                         }
                       />
+                      <Box>
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setListMenuAnchorEl(e.currentTarget);
+                            setListMenuContext({ chatId: chat.id, participantId: chat.participant.id });
+                          }}
+                        >
+                          <MoreVertIcon />
+                        </IconButton>
+                      </Box>
                     </ListItem>
                     {index < filteredChats.length - 1 && <Divider />}
                   </React.Fragment>
@@ -536,13 +788,8 @@ const StudentChat = () => {
                       </Box>
                     </Box>
                     <Box display="flex" gap={1}>
-                      <Tooltip title="Video Call">
-                        <IconButton>
-                          <VideoCallIcon />
-                        </IconButton>
-                      </Tooltip>
                       <Tooltip title="More Options">
-                        <IconButton>
+                        <IconButton onClick={(e) => setHeaderMenuAnchorEl(e.currentTarget)}>
                           <MoreVertIcon />
                         </IconButton>
                       </Tooltip>
