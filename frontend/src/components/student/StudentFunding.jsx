@@ -3,7 +3,7 @@ import { Box, Card, CardContent, Typography, Button, LinearProgress, Grid, List,
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
 import { useAuth } from '../../contexts/AuthContext';
-import { fundingAPI } from '../../services/api';
+import { fundingAPI, testWebhookAPI } from '../../services/api';
 
 const StudentFunding = () => {
   const { user } = useAuth();
@@ -15,7 +15,39 @@ const StudentFunding = () => {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { 
+    load(); 
+    checkForSuccessfulPayment();
+  }, []);
+
+  const checkForSuccessfulPayment = async () => {
+    // Check if we're returning from a successful payment
+    const urlParams = new URLSearchParams(window.location.search);
+    const funding = urlParams.get('funding');
+    const sessionId = urlParams.get('session_id');
+    
+    if (funding === 'success' && sessionId) {
+      try {
+        console.log('Processing successful payment for session:', sessionId);
+        const result = await testWebhookAPI.processSession(sessionId);
+        if (result.data.success) {
+          showNotification('Payment processed successfully! Your funding request has been updated.', 'success');
+          // Reload the funding data to show updated progress
+          await load();
+        }
+      } catch (error) {
+        console.error('Error processing payment:', error);
+        showNotification('Payment was successful but there was an error updating the progress. Please refresh the page.', 'warning');
+      }
+      
+      // Clean up URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (funding === 'cancel') {
+      showNotification('Payment was cancelled.', 'info');
+      // Clean up URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  };
 
   const showNotification = (message, type = 'info') => setNotification({ open: true, message, type });
   const handleNotificationClose = () => setNotification(prev => ({ ...prev, open: false }));

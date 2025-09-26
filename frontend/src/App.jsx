@@ -14,9 +14,9 @@ import AdminChat from './components/admin/AdminChat';
 import AdminUsers from './components/admin/AdminUsers';
 import AdminEvents from './components/admin/AdminEvents';
 import AdminAnalytics from './components/admin/AdminAnalytics';
-import AdminScholarships from './components/admin/AdminScholarships';
 import AdminFreelancing from './components/admin/AdminFreelancing';
 import AdminDataImport from './components/admin/AdminDataImport';
+import AdminFunding from './components/admin/AdminFunding';
 import AlumniDashboard from './components/alumni/AlumniDashboard';
 import AlumniProfile from './components/alumni/AlumniProfile';
 import AlumniPods from './components/alumni/AlumniPods';
@@ -38,6 +38,7 @@ import StudentEvents from './components/student/StudentEvents';
 import StudentScholarships from './components/student/StudentScholarships';
 import StudentPods from './components/student/StudentPods';
 import StudentFunding from './components/student/StudentFunding';
+import TestimonialsPage from './components/shared/TestimonialsPage';
 
 // Import protected route components
 import { 
@@ -173,7 +174,7 @@ function App() {
               path={ROUTES.ADMIN_FUNDING} 
               element={
                 <AdminRoute>
-                  <AdminScholarships />
+                  <AdminFunding />
                 </AdminRoute>
               } 
             />
@@ -190,6 +191,22 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminDataImport />
+                </AdminRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.ADMIN_TESTIMONIALS} 
+              element={
+                <AdminRoute>
+                  <TestimonialsPage userRole="admin" />
+                </AdminRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.ADMIN_FUNDING} 
+              element={
+                <AdminRoute>
+                  <AdminFunding />
                 </AdminRoute>
               } 
             />
@@ -283,6 +300,14 @@ function App() {
                 </AlumniRoute>
               } 
             />
+            <Route 
+              path={ROUTES.ALUMNI_TESTIMONIALS} 
+              element={
+                <AlumniRoute>
+                  <TestimonialsPage userRole="alumni" />
+                </AlumniRoute>
+              } 
+            />
 
             {/* Student Routes */}
             <Route 
@@ -362,6 +387,14 @@ function App() {
               element={
                 <StudentRoute>
                   <StudentFunding />
+                </StudentRoute>
+              } 
+            />
+            <Route 
+              path={ROUTES.STUDENT_TESTIMONIALS} 
+              element={
+                <StudentRoute>
+                  <TestimonialsPage userRole="student" />
                 </StudentRoute>
               } 
             />

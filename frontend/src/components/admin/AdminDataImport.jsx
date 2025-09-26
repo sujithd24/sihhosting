@@ -199,6 +199,7 @@ const AdminDataImport = () => {
             skills: Array.isArray(user.skills) ? user.skills : [],
             linkedin: user.linkedin || '',
             github: user.github || '',
+            dob: user.dob || user.dateOfBirth || user.birthdate || user.date_of_birth || '',
           });
         });
       }
@@ -237,6 +238,7 @@ const AdminDataImport = () => {
           skills: user.skills ? user.skills.split(';').map(s => s.trim()) : [],
           linkedin: user.linkedin || user.linkedinurl || '',
           github: user.github || user.githuburl || '',
+          dob: user.dob || user.dateofbirth || user.birthdate || user.date_of_birth || '',
         });
       }
     }
@@ -303,9 +305,30 @@ const AdminDataImport = () => {
       // Prepare user data for bulk creation
       const usersData = extractedData.map(userData => ({
         ...userData,
-        // Default password from DOB if available in YYYY-MM-DD or similar
-        password: userData.dob
-          ? (() => { try { const d = new Date(userData.dob); const dd = String(d.getDate()).padStart(2,'0'); const mm = String(d.getMonth()+1).padStart(2,'0'); const yyyy = d.getFullYear(); return `${dd}${mm}${yyyy}`; } catch { return 'Default@123'; } })()
+        // Set password as date of birth in DDMMYYYY format
+        password: userData.dob || userData.dateOfBirth || userData.birthdate
+          ? (() => { 
+              try { 
+                const dob = userData.dob || userData.dateOfBirth || userData.birthdate;
+                const d = new Date(dob);
+                if (isNaN(d.getTime())) {
+                  // Try parsing different date formats
+                  const dateStr = dob.toString();
+                  const dateMatch = dateStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+                  if (dateMatch) {
+                    const [, day, month, year] = dateMatch;
+                    return `${day.padStart(2,'0')}${month.padStart(2,'0')}${year}`;
+                  }
+                  return 'Default@123';
+                }
+                const dd = String(d.getDate()).padStart(2,'0');
+                const mm = String(d.getMonth()+1).padStart(2,'0');
+                const yyyy = d.getFullYear();
+                return `${dd}${mm}${yyyy}`;
+              } catch { 
+                return 'Default@123'; 
+              } 
+            })()
           : 'Default@123',
         status: 'active'
       }));

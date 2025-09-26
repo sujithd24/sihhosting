@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Card, CardContent, Typography, Grid, TextField, Button, List, ListItem, ListItemText, Chip, LinearProgress, InputAdornment } from '@mui/material';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
-import { fundingAPI } from '../../services/api';
+import { fundingAPI, testWebhookAPI } from '../../services/api';
 
 const AlumniFunding = () => {
   const [requests, setRequests] = useState([]);
@@ -16,7 +16,39 @@ const AlumniFunding = () => {
   const showNotification = (message, type = 'info') => setNotification({ open: true, message, type });
   const handleNotificationClose = () => setNotification(prev => ({ ...prev, open: false }));
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { 
+    load(); 
+    checkForSuccessfulPayment();
+  }, []);
+
+  const checkForSuccessfulPayment = async () => {
+    // Check if we're returning from a successful payment
+    const urlParams = new URLSearchParams(window.location.search);
+    const funding = urlParams.get('funding');
+    const sessionId = urlParams.get('session_id');
+    
+    if (funding === 'success' && sessionId) {
+      try {
+        console.log('Processing successful payment for session:', sessionId);
+        const result = await testWebhookAPI.processSession(sessionId);
+        if (result.data.success) {
+          showNotification('Payment processed successfully! Thank you for your contribution.', 'success');
+          // Reload the funding requests to show updated progress
+          await load();
+        }
+      } catch (error) {
+        console.error('Error processing payment:', error);
+        showNotification('Payment was successful but there was an error updating the progress. Please refresh the page.', 'warning');
+      }
+      
+      // Clean up URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (funding === 'cancel') {
+      showNotification('Payment was cancelled.', 'info');
+      // Clean up URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  };
 
   const load = async () => {
     try {

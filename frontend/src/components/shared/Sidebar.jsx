@@ -27,6 +27,7 @@ import {
   SmartToy as MentorBotIcon,
   CloudUpload as DataImportIcon,
   Book as ExperiencesIcon,
+  Star as TestimonialIcon,
   ExpandLess,
   ExpandMore,
   Logout as LogoutIcon,
@@ -124,6 +125,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             icon: <WorkIcon />,
             path: ROUTES.ADMIN_FREELANCING,
           },
+          {
+            key: 'testimonials',
+            text: 'Testimonials',
+            icon: <TestimonialIcon />,
+            path: ROUTES.ADMIN_TESTIMONIALS,
+          },
         ];
 
       case USER_ROLES.ALUMNI:
@@ -194,6 +201,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             icon: <WorkIcon />,
             path: ROUTES.ALUMNI_FREELANCING,
           },
+          {
+            key: 'testimonials',
+            text: 'Testimonials',
+            icon: <TestimonialIcon />,
+            path: ROUTES.ALUMNI_TESTIMONIALS,
+          },
         ];
 
       case USER_ROLES.STUDENT:
@@ -257,6 +270,12 @@ const Sidebar = ({ open, onClose, userRole }) => {
             text: 'Pods',
             icon: <GroupIcon />,
             path: ROUTES.STUDENT_PODS,
+          },
+          {
+            key: 'testimonials',
+            text: 'Testimonials',
+            icon: <TestimonialIcon />,
+            path: ROUTES.STUDENT_TESTIMONIALS,
           },
         ];
 

@@ -998,6 +998,30 @@ const experienceSchema = new mongoose.Schema({
 
 const Experience = mongoose.model('Experience', experienceSchema);
 
+// Testimonial Schema
+const testimonialSchema = new mongoose.Schema({
+  fromUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  toUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  fromUserName: { type: String, required: true },
+  toUserName: { type: String, required: true },
+  fromUserRole: { type: String, required: true },
+  toUserRole: { type: String, required: true },
+  title: { type: String, required: true },
+  content: { type: String, required: true },
+  rating: { type: Number, min: 1, max: 5, required: true },
+  category: { 
+    type: String, 
+    required: true,
+    enum: ['mentorship', 'collaboration', 'project', 'general', 'professional', 'academic']
+  },
+  isPublic: { type: Boolean, default: true },
+  isApproved: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+const Testimonial = mongoose.model('Testimonial', testimonialSchema);
+
 // Middleware to verify JWT token
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
@@ -1633,16 +1657,16 @@ app.get('/api/events', authenticateToken, async (req, res) => {
     const eventsWithRegistrationInfo = await Promise.all(
       events.map(async (evt) => {
         try {
-          const registrationCount = await EventRegistration.countDocuments({ 
+        const registrationCount = await EventRegistration.countDocuments({ 
             event: evt._id, 
-            status: 'registered' 
-          });
-          
-          const userRegistration = await EventRegistration.findOne({ 
-            user: userId, 
+          status: 'registered' 
+        });
+        
+        const userRegistration = await EventRegistration.findOne({ 
+          user: userId, 
             event: evt._id,
-            status: 'registered'
-          });
+          status: 'registered'
+        });
 
           // Safe date handling
           const hasDate = !!evt.date;
@@ -1650,24 +1674,24 @@ app.get('/api/events', authenticateToken, async (req, res) => {
           let conflictingEvent = null;
           if (hasDate) {
             const eventDate = new Date(evt.date);
-            const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
-            const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
+        const startOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate());
+        const endOfDay = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate() + 1);
             const sameDay = userRegistrations.find(registration => {
               const regEvt = registration.event;
               if (!regEvt || !regEvt.date) return false;
               const registeredEventDate = new Date(regEvt.date);
-              return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
-            });
+          return registeredEventDate >= startOfDay && registeredEventDate < endOfDay;
+        });
             hasSameDayConflict = !!sameDay && !userRegistration;
             conflictingEvent = sameDay ? sameDay.event?.title || null : null;
           }
 
           const max = Number.isFinite(Number(evt.maxParticipants)) ? Number(evt.maxParticipants) : Infinity;
 
-          return {
+        return {
             ...evt.toObject(),
-            currentParticipants: registrationCount,
-            isRegistered: !!userRegistration,
+          currentParticipants: registrationCount,
+          isRegistered: !!userRegistration,
             isFull: registrationCount >= max && max !== Infinity,
             hasSameDayConflict,
             conflictingEvent
@@ -2168,7 +2192,7 @@ Admin Team`;
       console.error('Email sending failed:', mailError);
       // Continue; don't block response
     }
-
+    
     res.json({
       success: true,
       message: `Reminder processed for ${recipientEmails.length} registrants`
@@ -2959,8 +2983,8 @@ app.post('/api/funding/requests/:id/checkout', authenticateToken, async (req, re
         alumniId: req.user.id,
         type: 'funding_contribution'
       },
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/?funding=success`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/?funding=cancel`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/alumni/funding?funding=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/alumni/funding?funding=cancel`,
     });
 
     res.json({ success: true, url: session.url, sessionId: session.id });
@@ -2973,6 +2997,8 @@ app.post('/api/funding/requests/:id/checkout', authenticateToken, async (req, re
 
 // Stripe webhook to confirm payment and record contribution
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  console.log('Stripe webhook received:', req.headers['stripe-signature'] ? 'with signature' : 'without signature');
+  
   const sig = req.headers['stripe-signature'];
   const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
   let event;
@@ -2983,6 +3009,7 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
     } else {
       event = JSON.parse(req.body);
     }
+    console.log('Webhook event type:', event.type);
   } catch (err) {
     console.error('Stripe webhook signature verification failed.', err.message);
     return res.status(400).send(`Webhook Error: ${err.message}`);
@@ -2990,7 +3017,86 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
 
   try {
     if (event.type === 'checkout.session.completed') {
+      console.log('Processing checkout.session.completed event');
       const session = event.data.object;
+      const metadata = session.metadata || {};
+      console.log('Session metadata:', metadata);
+      
+      if (metadata.type === 'funding_contribution') {
+        const requestId = metadata.requestId;
+        const studentId = metadata.studentId;
+        const alumniId = metadata.alumniId;
+        const amountPaid = session.amount_total / 100;
+
+        console.log('Processing funding contribution:', { requestId, studentId, alumniId, amountPaid });
+
+        const request = await FundingRequest.findById(requestId);
+        if (request) {
+          console.log('Found funding request:', request._id);
+          
+          // Create contribution record
+          const contribution = await FundingContribution.create({ 
+            request: request._id, 
+            alumni: alumniId, 
+            student: studentId, 
+            amount: amountPaid 
+          });
+          console.log('Created contribution:', contribution._id);
+          
+          // Update request
+          const previousAmount = request.fulfilledAmount || 0;
+          request.fulfilledAmount = previousAmount + amountPaid;
+          if (request.fulfilledAmount >= request.amountNeeded) {
+            request.status = 'funded';
+          }
+          request.updatedAt = new Date();
+          await request.save();
+          
+          console.log('Updated funding request:', {
+            id: request._id,
+            previousAmount,
+            newAmount: request.fulfilledAmount,
+            status: request.status
+          });
+
+          // Emit real-time update
+          io.emit('funding_update', { 
+            requestId: request._id.toString(), 
+            fulfilledAmount: request.fulfilledAmount, 
+            status: request.status 
+          });
+          console.log('Emitted funding_update event');
+        } else {
+          console.error('Funding request not found:', requestId);
+        }
+      } else {
+        console.log('Not a funding contribution, metadata type:', metadata.type);
+      }
+    } else {
+      console.log('Event type not handled:', event.type);
+    }
+
+    res.status(200).json({ received: true });
+  } catch (e) {
+    console.error('Stripe webhook processing error:', e);
+    console.error('Error stack:', e.stack);
+    res.status(500).json({ message: 'Webhook processing failed' });
+  }
+});
+
+// Test endpoint to manually process a completed checkout session (for testing)
+app.post('/api/funding/test-webhook', authenticateToken, async (req, res) => {
+  try {
+    const { sessionId } = req.body;
+    if (!sessionId) {
+      return res.status(400).json({ message: 'Session ID required' });
+    }
+
+    // Retrieve the session from Stripe
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    console.log('Retrieved session:', session.id, 'Status:', session.payment_status);
+
+    if (session.payment_status === 'paid') {
       const metadata = session.metadata || {};
       if (metadata.type === 'funding_contribution') {
         const requestId = metadata.requestId;
@@ -2998,23 +3104,79 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
         const alumniId = metadata.alumniId;
         const amountPaid = session.amount_total / 100;
 
+        console.log('Manually processing funding contribution:', { requestId, studentId, alumniId, amountPaid });
+
         const request = await FundingRequest.findById(requestId);
         if (request) {
-          await FundingContribution.create({ request: request._id, alumni: alumniId, student: studentId, amount: amountPaid });
-          request.fulfilledAmount += amountPaid;
-          if (request.fulfilledAmount >= request.amountNeeded) request.status = 'funded';
-          request.updatedAt = new Date();
-          await request.save();
+          // Check if contribution already exists
+          const existingContribution = await FundingContribution.findOne({
+            request: request._id,
+            alumni: alumniId,
+            amount: amountPaid
+          });
 
-          io.emit('funding_update', { requestId: request._id.toString(), fulfilledAmount: request.fulfilledAmount, status: request.status });
+          if (!existingContribution) {
+            // Create contribution record
+            const contribution = await FundingContribution.create({ 
+              request: request._id, 
+              alumni: alumniId, 
+              student: studentId, 
+              amount: amountPaid 
+            });
+            console.log('Created contribution:', contribution._id);
+            
+            // Update request
+            const previousAmount = request.fulfilledAmount || 0;
+            request.fulfilledAmount = previousAmount + amountPaid;
+            if (request.fulfilledAmount >= request.amountNeeded) {
+              request.status = 'funded';
+            }
+            request.updatedAt = new Date();
+            await request.save();
+            
+            console.log('Updated funding request:', {
+              id: request._id,
+              previousAmount,
+              newAmount: request.fulfilledAmount,
+              status: request.status
+            });
+
+            // Emit real-time update
+            io.emit('funding_update', { 
+              requestId: request._id.toString(), 
+              fulfilledAmount: request.fulfilledAmount, 
+              status: request.status 
+            });
+
+            res.json({ 
+              success: true, 
+              message: 'Contribution processed successfully',
+              contribution: contribution._id,
+              request: {
+                id: request._id,
+                fulfilledAmount: request.fulfilledAmount,
+                status: request.status
+              }
+            });
+          } else {
+            res.json({ 
+              success: true, 
+              message: 'Contribution already exists',
+              contribution: existingContribution._id
+            });
+          }
+        } else {
+          res.status(404).json({ message: 'Funding request not found' });
         }
+      } else {
+        res.status(400).json({ message: 'Not a funding contribution' });
       }
+    } else {
+      res.status(400).json({ message: 'Payment not completed' });
     }
-
-    res.status(200).json({ received: true });
-  } catch (e) {
-    console.error('Stripe webhook processing error:', e);
-    res.status(500).json({ message: 'Webhook processing failed' });
+  } catch (error) {
+    console.error('Test webhook error:', error);
+    res.status(500).json({ message: 'Error processing contribution' });
   }
 });
 
@@ -3652,7 +3814,7 @@ app.post('/api/mentor-bot/ask', authenticateToken, async (req, res) => {
         needsEscalation = true;
       } else {
         // Fallback to generic response
-        const responses = [
+    const responses = [
           "That's a great question! I don't have specific experiences to share on this topic, but I'd recommend focusing on the fundamentals first.",
           "I understand your concern. This is a common challenge many students face. Let me connect you with some experienced alumni.",
           "Excellent question! While I don't have specific experiences on this topic, I can help you find the right alumni to guide you.",
@@ -4920,6 +5082,355 @@ app.get('/api/mentor-bot/active-alumni', authenticateToken, async (req, res) => 
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'Server is running' });
+});
+
+// Testimonial API Routes
+// Get all testimonials for a user (received)
+app.get('/api/testimonials/received/:userId', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { page = 1, limit = 10, category, rating } = req.query;
+    
+    const filter = { toUser: userId, isPublic: true };
+    if (category) filter.category = category;
+    if (rating) filter.rating = parseInt(rating);
+    
+    const testimonials = await Testimonial.find(filter)
+      .populate('fromUser', 'firstName lastName email role')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+    
+    const total = await Testimonial.countDocuments(filter);
+    
+    res.json({
+      testimonials,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+      total
+    });
+  } catch (error) {
+    console.error('Get received testimonials error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get all testimonials sent by a user
+app.get('/api/testimonials/sent/:userId', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { page = 1, limit = 10 } = req.query;
+    
+    const testimonials = await Testimonial.find({ fromUser: userId })
+      .populate('toUser', 'firstName lastName email role')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+    
+    const total = await Testimonial.countDocuments({ fromUser: userId });
+    
+    res.json({
+      testimonials,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+      total
+    });
+  } catch (error) {
+    console.error('Get sent testimonials error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Create a new testimonial
+app.post('/api/testimonials', authenticateToken, async (req, res) => {
+  try {
+    const { toUserId, title, content, rating, category, isPublic = true } = req.body;
+    const fromUserId = req.user.userId;
+    
+    // Get user details
+    const fromUser = await User.findById(fromUserId);
+    const toUser = await User.findById(toUserId);
+    
+    if (!fromUser || !toUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    // Check if user already sent a testimonial to this user
+    const existingTestimonial = await Testimonial.findOne({
+      fromUser: fromUserId,
+      toUser: toUserId
+    });
+    
+    if (existingTestimonial) {
+      return res.status(400).json({ message: 'You have already sent a testimonial to this user' });
+    }
+    
+    const testimonial = new Testimonial({
+      fromUser: fromUserId,
+      toUser: toUserId,
+      fromUserName: `${fromUser.firstName} ${fromUser.lastName}`,
+      toUserName: `${toUser.firstName} ${toUser.lastName}`,
+      fromUserRole: fromUser.role,
+      toUserRole: toUser.role,
+      title,
+      content,
+      rating,
+      category,
+      isPublic
+    });
+    
+    await testimonial.save();
+    
+    // Populate the testimonial with user details
+    await testimonial.populate('fromUser toUser', 'firstName lastName email role');
+    
+    res.status(201).json(testimonial);
+  } catch (error) {
+    console.error('Create testimonial error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Update a testimonial
+app.put('/api/testimonials/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, content, rating, category, isPublic } = req.body;
+    const userId = req.user.userId;
+    
+    const testimonial = await Testimonial.findOne({ _id: id, fromUser: userId });
+    
+    if (!testimonial) {
+      return res.status(404).json({ message: 'Testimonial not found' });
+    }
+    
+    testimonial.title = title || testimonial.title;
+    testimonial.content = content || testimonial.content;
+    testimonial.rating = rating || testimonial.rating;
+    testimonial.category = category || testimonial.category;
+    testimonial.isPublic = isPublic !== undefined ? isPublic : testimonial.isPublic;
+    testimonial.updatedAt = new Date();
+    
+    await testimonial.save();
+    await testimonial.populate('fromUser toUser', 'firstName lastName email role');
+    
+    res.json(testimonial);
+  } catch (error) {
+    console.error('Update testimonial error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Delete a testimonial
+app.delete('/api/testimonials/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.userId;
+    
+    const testimonial = await Testimonial.findOne({ _id: id, fromUser: userId });
+    
+    if (!testimonial) {
+      return res.status(404).json({ message: 'Testimonial not found' });
+    }
+    
+    await Testimonial.findByIdAndDelete(id);
+    res.json({ message: 'Testimonial deleted successfully' });
+  } catch (error) {
+    console.error('Delete testimonial error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get all testimonials (Admin only)
+app.get('/api/testimonials', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const { page = 1, limit = 10, category, rating, status } = req.query;
+    
+    const filter = {};
+    if (category) filter.category = category;
+    if (rating) filter.rating = parseInt(rating);
+    if (status === 'approved') filter.isApproved = true;
+    if (status === 'pending') filter.isApproved = false;
+    
+    const testimonials = await Testimonial.find(filter)
+      .populate('fromUser toUser', 'firstName lastName email role')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+    
+    const total = await Testimonial.countDocuments(filter);
+    
+    res.json({
+      testimonials,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+      total
+    });
+  } catch (error) {
+    console.error('Get all testimonials error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Approve/Reject testimonial (Admin only)
+app.patch('/api/testimonials/:id/approve', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const { id } = req.params;
+    const { isApproved } = req.body;
+    
+    const testimonial = await Testimonial.findByIdAndUpdate(
+      id,
+      { isApproved, updatedAt: new Date() },
+      { new: true }
+    ).populate('fromUser toUser', 'firstName lastName email role');
+    
+    if (!testimonial) {
+      return res.status(404).json({ message: 'Testimonial not found' });
+    }
+    
+    res.json(testimonial);
+  } catch (error) {
+    console.error('Approve testimonial error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get testimonial statistics
+app.get('/api/testimonials/stats/:userId', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    
+    const stats = await Testimonial.aggregate([
+      { $match: { toUser: new mongoose.Types.ObjectId(userId), isPublic: true, isApproved: true } },
+      {
+        $group: {
+          _id: null,
+          totalTestimonials: { $sum: 1 },
+          averageRating: { $avg: '$rating' },
+          categoryCounts: {
+            $push: {
+              category: '$category',
+              rating: '$rating'
+            }
+          }
+        }
+      }
+    ]);
+    
+    const categoryStats = {};
+    if (stats.length > 0) {
+      stats[0].categoryCounts.forEach(item => {
+        if (!categoryStats[item.category]) {
+          categoryStats[item.category] = { count: 0, totalRating: 0 };
+        }
+        categoryStats[item.category].count++;
+        categoryStats[item.category].totalRating += item.rating;
+      });
+      
+      // Calculate average rating for each category
+      Object.keys(categoryStats).forEach(category => {
+        categoryStats[category].averageRating = 
+          categoryStats[category].totalRating / categoryStats[category].count;
+      });
+    }
+    
+    res.json({
+      totalTestimonials: stats.length > 0 ? stats[0].totalTestimonials : 0,
+      averageRating: stats.length > 0 ? Math.round(stats[0].averageRating * 10) / 10 : 0,
+      categoryStats
+    });
+  } catch (error) {
+    console.error('Get testimonial stats error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Get all funding contributions (Admin only)
+app.get('/api/funding/contributions', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const { page = 1, limit = 50 } = req.query;
+    
+    const contributions = await FundingContribution.find()
+      .populate('alumni', 'firstName lastName email')
+      .populate('student', 'firstName lastName email')
+      .populate('request', 'reason amountNeeded')
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+    
+    const total = await FundingContribution.countDocuments();
+    
+    res.json({
+      contributions,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+      total
+    });
+  } catch (error) {
+    console.error('Get all contributions error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Approve funding request (Admin only)
+app.patch('/api/funding/requests/:id/approve', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const request = await FundingRequest.findById(req.params.id);
+    if (!request) {
+      return res.status(404).json({ message: 'Funding request not found' });
+    }
+    
+    request.status = 'approved';
+    await request.save();
+    
+    res.json({ message: 'Funding request approved successfully' });
+  } catch (error) {
+    console.error('Approve funding request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Reject funding request (Admin only)
+app.patch('/api/funding/requests/:id/reject', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (user.role !== 'admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    
+    const request = await FundingRequest.findById(req.params.id);
+    if (!request) {
+      return res.status(404).json({ message: 'Funding request not found' });
+    }
+    
+    request.status = 'rejected';
+    await request.save();
+    
+    res.json({ message: 'Funding request rejected successfully' });
+  } catch (error) {
+    console.error('Reject funding request error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 // Socket.IO connection handling

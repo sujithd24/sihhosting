@@ -330,6 +330,10 @@ export const fundingAPI = {
   contribute: (requestId, amount) => api.post(`/funding/requests/${requestId}/contribute`, { amount }),
   getAnalytics: () => api.get('/funding/analytics'),
   createCheckoutSession: (requestId, amount) => api.post(`/funding/requests/${requestId}/checkout`, { amount }),
+  // Admin only
+  getAllContributions: (params = {}) => api.get('/funding/contributions', { params }),
+  approveRequest: (requestId) => api.patch(`/funding/requests/${requestId}/approve`),
+  rejectRequest: (requestId) => api.patch(`/funding/requests/${requestId}/reject`),
 };
 
 // Freelancing API
@@ -431,6 +435,38 @@ export const mentorshipsAPI = {
   listRequests: () => api.get('/mentorships/requests'),
   // Alumni act on request
   actOnRequest: (requestId, action) => api.post(`/mentorships/requests/${requestId}/${action}`),
+};
+
+// Testimonial API endpoints
+export const testimonialsAPI = {
+  // Get testimonials received by a user
+  getReceived: (userId, params = {}) => api.get(`/testimonials/received/${userId}`, { params }),
+  
+  // Get testimonials sent by a user
+  getSent: (userId, params = {}) => api.get(`/testimonials/sent/${userId}`, { params }),
+  
+  // Create a new testimonial
+  create: (data) => api.post('/testimonials', data),
+  
+  // Update a testimonial
+  update: (id, data) => api.put(`/testimonials/${id}`, data),
+  
+  // Delete a testimonial
+  delete: (id) => api.delete(`/testimonials/${id}`),
+  
+  // Get all testimonials (Admin only)
+  getAll: (params = {}) => api.get('/testimonials', { params }),
+  
+  // Approve/Reject testimonial (Admin only)
+  approve: (id, isApproved) => api.patch(`/testimonials/${id}/approve`, { isApproved }),
+  
+  // Get testimonial statistics
+  getStats: (userId) => api.get(`/testimonials/stats/${userId}`),
+};
+
+// Test webhook endpoint for funding
+export const testWebhookAPI = {
+  processSession: (sessionId) => api.post('/funding/test-webhook', { sessionId }),
 };
 
 export default api;

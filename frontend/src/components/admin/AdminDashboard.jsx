@@ -27,10 +27,11 @@ import {
   Refresh as RefreshIcon,
   Message as MessageIcon,
   Close as CloseIcon,
+  Star as StarIcon,
 } from '@mui/icons-material';
 import { DataGrid } from '@mui/x-data-grid';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
-import { usersAPI, eventsAPI, analyticsAPI } from '../../services/api';
+import { usersAPI, eventsAPI, analyticsAPI, testimonialsAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import ConfirmDialog from '../shared/ConfirmDialog';
@@ -50,6 +51,8 @@ const AdminDashboard = () => {
     totalEvents: 0,
     activeProjects: 0,
     placementRate: 0,
+    totalTestimonials: 0,
+    pendingTestimonials: 0,
   });
   
   const [recentUsers, setRecentUsers] = useState([]);
@@ -82,6 +85,16 @@ const AdminDashboard = () => {
         sort: 'date' 
       });
       setUpcomingEvents(eventsResponse.data.events || []);
+
+      // Load testimonial stats
+      const testimonialsResponse = await testimonialsAPI.getAll({ limit: 1 });
+      const pendingTestimonialsResponse = await testimonialsAPI.getAll({ status: 'pending', limit: 1 });
+      
+      setStats(prev => ({
+        ...prev,
+        totalTestimonials: testimonialsResponse.data.total || 0,
+        pendingTestimonials: pendingTestimonialsResponse.data.total || 0,
+      }));
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -155,39 +168,54 @@ const AdminDashboard = () => {
               Welcome back! Here's what's happening with your platform.
             </Typography>
           </Box>
-          <Box>
-            <Tooltip title="Messages">
-              <Button
-                variant="contained"
-                startIcon={<MessageIcon />}
-                sx={{ 
-                  bgcolor: 'secondary.main', 
-                  color: 'white', 
-                  mr: 1,
-                  '&:hover': { bgcolor: 'secondary.dark' }
-                }}
-                onClick={() => window.location.href = '/admin/chat'}
-              >
-                Messages
-              </Button>
-            </Tooltip>
-            <Tooltip title="Refresh Data">
-              <span>
-                <IconButton 
-                  onClick={handleRefresh} 
-                  disabled={loading}
-                  sx={{ 
-                    bgcolor: 'primary.main', 
-                    color: 'white', 
-                    '&:hover': { bgcolor: 'primary.dark' },
-                    '&:disabled': { bgcolor: 'grey.300' }
-                  }}
-                >
-                  <RefreshIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
+           <Box>
+             <Tooltip title="Testimonials">
+               <Button
+                 variant="contained"
+                 startIcon={<StarIcon />}
+                 sx={{ 
+                   bgcolor: 'warning.main', 
+                   color: 'white', 
+                   mr: 1,
+                   '&:hover': { bgcolor: 'warning.dark' }
+                 }}
+                 onClick={() => window.location.href = '/admin/testimonials'}
+               >
+                 Testimonials
+               </Button>
+             </Tooltip>
+             <Tooltip title="Messages">
+               <Button
+                 variant="contained"
+                 startIcon={<MessageIcon />}
+                 sx={{ 
+                   bgcolor: 'secondary.main', 
+                   color: 'white', 
+                   mr: 1,
+                   '&:hover': { bgcolor: 'secondary.dark' }
+                 }}
+                 onClick={() => window.location.href = '/admin/chat'}
+               >
+                 Messages
+               </Button>
+             </Tooltip>
+             <Tooltip title="Refresh Data">
+               <span>
+                 <IconButton 
+                   onClick={handleRefresh} 
+                   disabled={loading}
+                   sx={{ 
+                     bgcolor: 'primary.main', 
+                     color: 'white', 
+                     '&:hover': { bgcolor: 'primary.dark' },
+                     '&:disabled': { bgcolor: 'grey.300' }
+                   }}
+                 >
+                   <RefreshIcon />
+                 </IconButton>
+               </span>
+             </Tooltip>
+           </Box>
         </Box>
 
         {loading && <LinearProgress sx={{ mb: 2 }} />}
@@ -260,28 +288,121 @@ const AdminDashboard = () => {
             </Card>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ 
-              background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-              color: 'white',
-              '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
-            }}>
-              <CardContent>
-                <Box display="flex" alignItems="center" justifyContent="space-between">
-                  <Box>
-                    <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
-                      Placement Rate
-                    </Typography>
-                    <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
-                      {stats.placementRate}%
-                    </Typography>
-                  </Box>
-                  <TrendingUpIcon sx={{ fontSize: 40, opacity: 0.8 }} />
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+           <Grid item xs={12} sm={6} md={3}>
+             <Card sx={{ 
+               background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+               color: 'white',
+               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
+             }}>
+               <CardContent>
+                 <Box display="flex" alignItems="center" justifyContent="space-between">
+                   <Box>
+                     <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
+                       Placement Rate
+                     </Typography>
+                     <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
+                       {stats.placementRate}%
+                     </Typography>
+                   </Box>
+                   <TrendingUpIcon sx={{ fontSize: 40, opacity: 0.8 }} />
+                 </Box>
+               </CardContent>
+             </Card>
+           </Grid>
+         </Grid>
+
+         {/* Additional Stats Row */}
+         <Grid container spacing={3} mb={4}>
+           <Grid item xs={12} sm={6} md={3}>
+             <Card sx={{ 
+               background: 'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
+               color: 'white',
+               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
+             }}>
+               <CardContent>
+                 <Box display="flex" alignItems="center" justifyContent="space-between">
+                   <Box>
+                     <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
+                       Total Testimonials
+                     </Typography>
+                     <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
+                       {stats.totalTestimonials}
+                     </Typography>
+                   </Box>
+                   <StarIcon sx={{ fontSize: 40, opacity: 0.8 }} />
+                 </Box>
+               </CardContent>
+             </Card>
+           </Grid>
+
+           <Grid item xs={12} sm={6} md={3}>
+             <Card sx={{ 
+               background: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
+               color: 'white',
+               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
+             }}>
+               <CardContent>
+                 <Box display="flex" alignItems="center" justifyContent="space-between">
+                   <Box>
+                     <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
+                       Pending Reviews
+                     </Typography>
+                     <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
+                       {stats.pendingTestimonials}
+                     </Typography>
+                   </Box>
+                   <Badge badgeContent={stats.pendingTestimonials} color="error">
+                     <StarIcon sx={{ fontSize: 40, opacity: 0.8 }} />
+                   </Badge>
+                 </Box>
+               </CardContent>
+             </Card>
+           </Grid>
+
+           <Grid item xs={12} sm={6} md={3}>
+             <Card sx={{ 
+               background: 'linear-gradient(135deg, #d299c2 0%, #fef9d7 100%)',
+               color: 'white',
+               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
+             }}>
+               <CardContent>
+                 <Box display="flex" alignItems="center" justifyContent="space-between">
+                   <Box>
+                     <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
+                       Events
+                     </Typography>
+                     <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
+                       {stats.totalEvents}
+                     </Typography>
+                   </Box>
+                   <EventIcon sx={{ fontSize: 40, opacity: 0.8 }} />
+                 </Box>
+               </CardContent>
+             </Card>
+           </Grid>
+
+           <Grid item xs={12} sm={6} md={3}>
+             <Card sx={{ 
+               background: 'linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%)',
+               color: 'white',
+               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
+             }}>
+               <CardContent>
+                 <Box display="flex" alignItems="center" justifyContent="space-between">
+                   <Box>
+                     <Typography color="inherit" gutterBottom sx={{ opacity: 0.9 }}>
+                       Active Projects
+                     </Typography>
+                     <Typography variant="h4" component="div" sx={{ fontWeight: 'bold' }}>
+                       {stats.activeProjects}
+                     </Typography>
+                   </Box>
+                   <WorkIcon sx={{ fontSize: 40, opacity: 0.8 }} />
+                 </Box>
+               </CardContent>
+             </Card>
+           </Grid>
+         </Grid>
 
         {/* Charts and Tables */}
         <Grid container spacing={3}>

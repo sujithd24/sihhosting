@@ -44,6 +44,11 @@ export const ROUTES = {
   STUDENT_SCHOLARSHIPS: '/student/scholarships',
   STUDENT_FUNDING: '/student/funding',
   STUDENT_PODS: '/student/pods',
+  STUDENT_TESTIMONIALS: '/student/testimonials',
+  
+  // Testimonial routes for all roles
+  ADMIN_TESTIMONIALS: '/admin/testimonials',
+  ALUMNI_TESTIMONIALS: '/alumni/testimonials',
 };
 
 // API endpoints

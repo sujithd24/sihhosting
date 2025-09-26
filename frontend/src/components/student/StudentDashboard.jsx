@@ -35,10 +35,11 @@ import {
   Notifications as NotificationsIcon,
   Message as MessageIcon,
   Close as CloseIcon,
+  Star as StarIcon,
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, usersAPI, mentorBotAPI, fundingAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, usersAPI, mentorBotAPI, fundingAPI, testimonialsAPI } from '../../services/api';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
 import NotificationSnackbar from '../shared/NotificationSnackbar';
@@ -59,6 +60,8 @@ const StudentDashboard = () => {
     connections: 0,
     mentorQuestions: 0,
     eventsAttended: 0,
+    sentTestimonials: 0,
+    receivedTestimonials: 0,
   });
   
   const [recentProjects, setRecentProjects] = useState([]);
@@ -143,6 +146,18 @@ const StudentDashboard = () => {
         console.log('No events data available');
       }
 
+      // Load testimonial stats
+      let sentTestimonialsCount = 0;
+      let receivedTestimonialsCount = 0;
+      try {
+        const sentTestimonialsResponse = await testimonialsAPI.getSent(user?.id, { limit: 1 });
+        const receivedTestimonialsResponse = await testimonialsAPI.getReceived(user?.id, { limit: 1 });
+        sentTestimonialsCount = sentTestimonialsResponse.data.total || 0;
+        receivedTestimonialsCount = receivedTestimonialsResponse.data.total || 0;
+      } catch (error) {
+        console.log('No testimonial data available');
+      }
+
       setStats({
         appliedProjects: appliedProjects.length,
         acceptedProjects: acceptedProjects.length,
@@ -150,6 +165,8 @@ const StudentDashboard = () => {
         connections: connectionsCount,
         mentorQuestions: mentorQuestionsCount,
         eventsAttended: eventsAttendedCount,
+        sentTestimonials: sentTestimonialsCount,
+        receivedTestimonials: receivedTestimonialsCount,
       });
 
       // Funding summary (requested vs received)
@@ -384,6 +401,91 @@ const StudentDashboard = () => {
                     </Typography>
                   </Box>
                   <EventIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Testimonial Stats Row */}
+        <Grid container spacing={3} mb={4}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Testimonials Sent
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.sentTestimonials}
+                    </Typography>
+                  </Box>
+                  <StarIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Testimonials Received
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.receivedTestimonials}
+                    </Typography>
+                  </Box>
+                  <StarIcon color="warning" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      View Testimonials
+                    </Typography>
+                    <Button 
+                      variant="contained" 
+                      startIcon={<StarIcon />}
+                      onClick={() => window.location.href = '/student/testimonials'}
+                      sx={{ mt: 1 }}
+                    >
+                      Manage
+                    </Button>
+                  </Box>
+                  <StarIcon color="secondary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Send Testimonial
+                    </Typography>
+                    <Button 
+                      variant="outlined" 
+                      startIcon={<StarIcon />}
+                      onClick={() => window.location.href = '/student/testimonials'}
+                      sx={{ mt: 1 }}
+                    >
+                      Send
+                    </Button>
+                  </Box>
+                  <StarIcon color="info" sx={{ fontSize: 40 }} />
                 </Box>
               </CardContent>
             </Card>

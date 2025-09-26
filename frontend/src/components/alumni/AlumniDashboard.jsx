@@ -31,10 +31,11 @@ import {
   Notifications as NotificationsIcon,
   Message as MessageIcon,
   Close as CloseIcon,
+  Star as StarIcon,
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI, usersAPI, fundingAPI, mentorshipsAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI, usersAPI, fundingAPI, mentorshipsAPI, testimonialsAPI } from '../../services/api';
 import { io } from 'socket.io-client';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
@@ -57,6 +58,8 @@ const AlumniDashboard = () => {
     totalCredits: 0,
     totalPods: 0,
     mentoringHours: 0,
+    receivedTestimonials: 0,
+    averageRating: 0,
   });
   
   const [recentProjects, setRecentProjects] = useState([]);
@@ -153,6 +156,23 @@ const AlumniDashboard = () => {
         setStats(prev => ({
           ...prev,
           totalCredits: 0,
+        }));
+      }
+
+      // Load testimonial stats
+      try {
+        const testimonialStatsResponse = await testimonialsAPI.getStats(user?.id);
+        setStats(prev => ({
+          ...prev,
+          receivedTestimonials: testimonialStatsResponse.data.totalTestimonials || 0,
+          averageRating: testimonialStatsResponse.data.averageRating || 0,
+        }));
+      } catch (testimonialError) {
+        console.log('Testimonial stats not available');
+        setStats(prev => ({
+          ...prev,
+          receivedTestimonials: 0,
+          averageRating: 0,
         }));
       }
 
@@ -475,6 +495,91 @@ const AlumniDashboard = () => {
                     </Typography>
                   </Box>
                   <TrendingUpIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Testimonial Stats Row */}
+        <Grid container spacing={3} mb={4}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Testimonials Received
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.receivedTestimonials}
+                    </Typography>
+                  </Box>
+                  <StarIcon color="primary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Average Rating
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {stats.averageRating > 0 ? `${stats.averageRating}/5` : 'N/A'}
+                    </Typography>
+                  </Box>
+                  <StarIcon color="warning" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      View Testimonials
+                    </Typography>
+                    <Button 
+                      variant="contained" 
+                      startIcon={<StarIcon />}
+                      onClick={() => navigate('/alumni/testimonials')}
+                      sx={{ mt: 1 }}
+                    >
+                      Manage
+                    </Button>
+                  </Box>
+                  <StarIcon color="secondary" sx={{ fontSize: 40 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card>
+              <CardContent>
+                <Box display="flex" alignItems="center" justifyContent="space-between">
+                  <Box>
+                    <Typography color="textSecondary" gutterBottom>
+                      Send Testimonial
+                    </Typography>
+                    <Button 
+                      variant="outlined" 
+                      startIcon={<StarIcon />}
+                      onClick={() => navigate('/alumni/testimonials')}
+                      sx={{ mt: 1 }}
+                    >
+                      Send
+                    </Button>
+                  </Box>
+                  <StarIcon color="info" sx={{ fontSize: 40 }} />
                 </Box>
               </CardContent>
             </Card>
