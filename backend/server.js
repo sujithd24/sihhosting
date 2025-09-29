@@ -37,6 +37,17 @@ const mailTransporter = nodemailer.createTransport({
 // MongoDB connection
 const MONGODB_URI = process.env.MONGODB_URI;
 
+
+const path = require("path");
+
+// Serve static files
+app.use(express.static(path.join(__dirname, "../frontend/dist")));
+
+// Catch-all route for React
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "../frontend/dist/index.html"));
+});
+
 // Remove in-memory storage - force MongoDB usage
 
 // Connect to MongoDB - required for operation
