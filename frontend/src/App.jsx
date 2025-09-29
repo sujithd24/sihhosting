@@ -109,7 +109,7 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <AuthProvider>
-        <Router>
+        <Router basename='/sihhosting'>
           <Routes>
             {/* Public Routes */}
             <Route 
