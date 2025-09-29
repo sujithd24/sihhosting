@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Base URL for API endpoints - update this to match your backend server
-const API_BASE_URL = 'http://localhost:5002/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 // Create axios instance with default configuration
 const api = axios.create({
