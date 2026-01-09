@@ -309,6 +309,17 @@ const Login = () => {
               </Typography>
             </Box>
           </Box>
+          <Box>
+            <Typography variant="caption" color="text.secondary" align="center" display="block" mt={2}>
+              Login credentials for admin - Email:admin@test.com | Password:admin123
+            </Typography>
+            <Typography variant="caption" color="text.secondary" align="center" display="block">
+              Login credentials for alumni - Email:alumni@test.com | Password:alumni123
+            </Typography>
+            <Typography variant="caption" color="text.secondary" align="center" display="block">
+              Login credentials for student - Email:student@test.com | Password:student123
+            </Typography>
+          </Box>
         </CardContent>
       </Card>
     </Box>

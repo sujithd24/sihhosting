@@ -38,15 +38,22 @@ const mailTransporter = nodemailer.createTransport({
 const MONGODB_URI = process.env.MONGODB_URI;
 
 
+const fs = require('fs');
 const path = require("path");
 
-// Serve static files
-app.use(express.static(path.join(__dirname, 'dist')));
+// Serve frontend build (only if it exists) to avoid interfering with API routes during development
+const distIndex = path.join(__dirname, 'dist', 'index.html');
+if (fs.existsSync(distIndex)) {
+  console.log('Serving frontend from:', path.join(__dirname, 'dist'));
+  app.use(express.static(path.join(__dirname, 'dist')));
 
-// Catch-all route to serve index.html
-app.get('*', (req, res) => {
-  res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
-});
+  // Catch-all route to serve index.html for client-side routing
+  app.get('*', (req, res) => {
+    res.sendFile(distIndex);
+  });
+} else {
+  console.log('No frontend build found at dist; skipping static file serving.');
+}
 
 // Remove in-memory storage - force MongoDB usage
 
@@ -167,10 +174,12 @@ mongoose.connect(MONGODB_URI, {
       }
     }
 
+    // Fetch alumni users for sample data (used by projects and pods)
+    const alumniUsers = await User.find({ role: 'alumni' });
+
     // Create sample projects
     const existingProjects = await Project.countDocuments();
     if (existingProjects === 0) {
-      const alumniUsers = await User.find({ role: 'alumni' });
       const sampleProjects = [
         {
           title: 'E-commerce Website Development',
@@ -5099,25 +5108,33 @@ app.get('/api/health', (req, res) => {
 // Get all testimonials for a user (received)
 app.get('/api/testimonials/received/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    const { userId: paramUserId } = req.params;
     const { page = 1, limit = 10, category, rating } = req.query;
-    
+
+    // Use provided userId if valid; otherwise fall back to authenticated user
+    const userId = (paramUserId && paramUserId !== 'null' && mongoose.Types.ObjectId.isValid(paramUserId))
+      ? paramUserId
+      : req.user.userId;
+
+    const pageNum = parseInt(page) || 1;
+    const limitNum = parseInt(limit) || 10;
+
     const filter = { toUser: userId, isPublic: true };
     if (category) filter.category = category;
     if (rating) filter.rating = parseInt(rating);
-    
+
     const testimonials = await Testimonial.find(filter)
       .populate('fromUser', 'firstName lastName email role')
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-    
+      .limit(limitNum)
+      .skip((pageNum - 1) * limitNum);
+
     const total = await Testimonial.countDocuments(filter);
-    
+
     res.json({
       testimonials,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
+      totalPages: Math.ceil(total / limitNum),
+      currentPage: pageNum,
       total
     });
   } catch (error) {
@@ -5129,21 +5146,29 @@ app.get('/api/testimonials/received/:userId', authenticateToken, async (req, res
 // Get all testimonials sent by a user
 app.get('/api/testimonials/sent/:userId', authenticateToken, async (req, res) => {
   try {
-    const { userId } = req.params;
+    const { userId: paramUserId } = req.params;
     const { page = 1, limit = 10 } = req.query;
-    
+
+    // Use provided userId if valid; otherwise fall back to authenticated user
+    const userId = (paramUserId && paramUserId !== 'null' && mongoose.Types.ObjectId.isValid(paramUserId))
+      ? paramUserId
+      : req.user.userId;
+
+    const pageNum = parseInt(page) || 1;
+    const limitNum = parseInt(limit) || 10;
+
     const testimonials = await Testimonial.find({ fromUser: userId })
       .populate('toUser', 'firstName lastName email role')
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-    
+      .limit(limitNum)
+      .skip((pageNum - 1) * limitNum);
+
     const total = await Testimonial.countDocuments({ fromUser: userId });
-    
+
     res.json({
       testimonials,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
+      totalPages: Math.ceil(total / limitNum),
+      currentPage: pageNum,
       total
     });
   } catch (error) {
@@ -5256,11 +5281,13 @@ app.delete('/api/testimonials/:id', authenticateToken, async (req, res) => {
 app.get('/api/testimonials', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId);
-    if (user.role !== 'admin') {
+    if (!user || user.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
     
-    const { page = 1, limit = 10, category, rating, status } = req.query;
+    const pageNum = parseInt(req.query.page) || 1;
+    const limitNum = parseInt(req.query.limit) || 10;
+    const { category, rating, status } = req.query;
     
     const filter = {};
     if (category) filter.category = category;
@@ -5271,8 +5298,8 @@ app.get('/api/testimonials', authenticateToken, async (req, res) => {
     const testimonials = await Testimonial.find(filter)
       .populate('fromUser toUser', 'firstName lastName email role')
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
+      .limit(limitNum)
+      .skip((pageNum - 1) * limitNum);
     
     const total = await Testimonial.countDocuments(filter);
     
@@ -5370,26 +5397,27 @@ app.get('/api/testimonials/stats/:userId', authenticateToken, async (req, res) =
 app.get('/api/funding/contributions', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId);
-    if (user.role !== 'admin') {
+    if (!user || user.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
     
-    const { page = 1, limit = 50 } = req.query;
+    const pageNum = parseInt(req.query.page) || 1;
+    const limitNum = parseInt(req.query.limit) || 50;
     
     const contributions = await FundingContribution.find()
       .populate('alumni', 'firstName lastName email')
       .populate('student', 'firstName lastName email')
       .populate('request', 'reason amountNeeded')
       .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
+      .limit(limitNum)
+      .skip((pageNum - 1) * limitNum);
     
     const total = await FundingContribution.countDocuments();
     
     res.json({
       contributions,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
+      totalPages: Math.ceil(total / limitNum),
+      currentPage: pageNum,
       total
     });
   } catch (error) {
