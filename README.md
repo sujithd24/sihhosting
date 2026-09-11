@@ -1,296 +1,160 @@
 # Alumni Networking Platform
 
-A comprehensive role-based alumni networking platform built with React, Express, and MongoDB. This platform connects students with alumni for mentorship, project collaboration, and professional networking.
-
-## 🏗️ Project Structure
-
-```
-alumni-networking-platform/
-├── frontend/                 # React Vite + MUI Frontend
-│   ├── src/
-│   │   ├── components/      # React components
-│   │   │   ├── admin/       # Admin-specific components
-│   │   │   ├── alumni/      # Alumni-specific components
-│   │   │   ├── student/     # Student-specific components
-│   │   │   ├── auth/        # Authentication components
-│   │   │   └── shared/      # Shared components
-│   │   ├── contexts/        # React contexts
-│   │   ├── services/        # API services
-│   │   ├── constants/       # Application constants
-│   │   └── utils/           # Utility functions
-│   ├── package.json
-│   └── vite.config.js
-├── backend/                  # Express + MongoDB Backend
-│   ├── server.js            # Main server file
-│   ├── package.json
-│   └── node_modules/
-├── package.json             # Root package.json
-└── README.md
-```
-
-## ✨ Features
-
-### 🔐 Authentication & Role-Based Access
-- **Login/Signup** with role selection (Student/Alumni/Admin)
-- **JWT-based authentication** with role-based route protection
-- **Protected routes** that redirect users based on their roles
-
-### 👨‍💼 Admin Dashboard
-- **User Management**: View, edit, block, and delete users
-- **Event Management**: Create, edit, and manage events with automatic reminders
-- **Analytics**: Platform statistics with interactive charts
-- **Scholarship Management**: Approve student scholarships
-- **Freelancing Oversight**: Monitor freelancing activities
-
-### 🎓 Alumni Dashboard
-- **Profile Management**: Edit personal information, skills, and social links
-- **Project Creation**: Post projects for students to apply
-- **Skill Exchange Pods**: AI-matched collaboration groups
-- **Credits & Badges**: Gamification system for engagement
-- **Event Participation**: Register and attend networking events
-- **Real-time Chat**: Connect with students
-- **Freelancing**: Offer services to students
-
-### 🎒 Student Dashboard
-- **Profile Setup**: Upload resume and edit skills
-- **Alumni Connection**: Search and connect with alumni by domain, batch, company
-- **MentorBot**: AI-powered mentor for career guidance
-- **Project Applications**: Apply for alumni projects and track progress
-- **Event Registration**: Attend networking events
-- **Real-time Chat**: Communicate with alumni
-
-## 🛠️ Technology Stack
-
-### Frontend
-- **React 18** with Vite for fast development
-- **Material-UI (MUI)** for beautiful, responsive UI components
-- **React Router** for client-side routing
-- **Axios** for API communication
-- **Recharts** for data visualization
-- **Socket.io** for real-time features
-
-### Backend
-- **Express.js** for RESTful API
-- **MongoDB** with Mongoose for data persistence
-- **JWT** for authentication
-- **bcryptjs** for password hashing
-- **CORS** for cross-origin requests
-
-## 🚀 Installation & Setup
-
-### Prerequisites
-- Node.js (v18 or higher)
-- MongoDB Atlas account (or local MongoDB)
-- Git
-
-### 1. Clone the Repository
-```bash
-git clone <repository-url>
-cd alumni-networking-platform
-```
-
-### 2. Install All Dependencies
-```bash
-npm run install:all
-```
-
-### 3. Environment Setup
-
-Create a `.env` file in the `backend/` directory:
-```env
-PORT=5000
-JWT_SECRET=your-super-secret-jwt-key
-MONGODB_URI=mongodb+srv://kavyaal23_db_user:kd@al137@aluminidats.rfiyotw.mongodb.net/?retryWrites=true&w=majority&appName=aluminidats
-NODE_ENV=development
-```
-
-### 4. Start the Application
-
-#### Option 1: Start Both Frontend and Backend (Recommended)
-```bash
-npm run dev
-```
-
-#### Option 2: Start Separately
-```bash
-# Terminal 1 - Start Backend
-npm run backend:dev
-
-# Terminal 2 - Start Frontend
-npm run frontend:dev
-```
-
-### 5. Access the Application
-- **Frontend**: http://localhost:5173
-- **Backend API**: http://localhost:5000
-- **Health Check**: http://localhost:5000/api/health
-
-## 📁 Directory Structure Details
-
-### Frontend (`/frontend`)
-- **React Vite** application with hot reload
-- **Material-UI** components for consistent design
-- **Modular component structure** for maintainability
-- **Context-based state management** for authentication
-- **Axios services** for API communication
-
-### Backend (`/backend`)
-- **Express.js** server with RESTful API
-- **MongoDB** integration with Mongoose
-- **JWT authentication** middleware
-- **CORS** configuration for frontend communication
-- **Modular route structure** for scalability
-
-## 🔧 Development Commands
-
-### Root Level Commands
-```bash
-npm run dev              # Start both frontend and backend in development mode
-npm run start            # Start production build
-npm run install:all      # Install dependencies for all projects
-npm run build            # Build frontend for production
-```
-
-### Frontend Commands
-```bash
-cd frontend
-npm run dev              # Start Vite development server
-npm run build            # Build for production
-npm run preview          # Preview production build
-npm run lint             # Run ESLint
-```
-
-### Backend Commands
-```bash
-cd backend
-npm run dev              # Start with nodemon (auto-restart)
-npm start                # Start production server
-```
-
-## 🌐 API Endpoints
-
-### Authentication
-- `POST /api/auth/login` - User login
-- `POST /api/auth/signup` - User registration
-- `GET /api/auth/profile` - Get user profile
-- `PUT /api/auth/profile` - Update user profile
-
-### Users (Admin)
-- `GET /api/users` - Get all users with filters
-- `PUT /api/users/:id` - Update user
-- `DELETE /api/users/:id` - Delete user
-- `PATCH /api/users/:id/toggle-status` - Block/unblock user
-
-### Events
-- `GET /api/events` - Get all events
-- `POST /api/events` - Create event
-- `PUT /api/events/:id` - Update event
-- `DELETE /api/events/:id` - Delete event
-- `POST /api/events/:id/remind` - Send event reminder
-
-### Analytics
-- `GET /api/analytics/platform-stats` - Get platform statistics
-
-## 🎯 Usage Guide
-
-### 1. First Time Setup
-1. Start the application using `npm run dev`
-2. Navigate to http://localhost:5173
-3. Click "Sign up" to create an account
-4. Select your role (Student/Alumni/Admin)
-5. Fill in the registration form
-
-### 2. Admin Features
-- Access admin dashboard at `/admin/dashboard`
-- Manage users, events, and view analytics
-- Create events and send reminders
-- Monitor platform activity
-
-### 3. Alumni Features
-- Access alumni dashboard at `/alumni/dashboard`
-- Create and manage projects
-- Connect with students
-- Participate in skill exchange pods
-- Earn credits and badges
-
-### 4. Student Features
-- Access student dashboard at `/student/dashboard`
-- Search and connect with alumni
-- Use MentorBot for career guidance
-- Apply for projects
-- Attend networking events
-
-## 🔑 Key Features Explained
-
-### Role-Based Access Control
-- Each user has a specific role (Admin/Alumni/Student)
-- Routes are protected based on user roles
-- Users are redirected to appropriate dashboards after login
-
-### Real-time Features
-- Chat functionality between alumni and students
-- Event reminders and notifications
-- Live updates for project applications
-
-### Gamification
-- Credits system for alumni engagement
-- Badges for achievements
-- Leaderboards and progress tracking
-
-### AI-Powered MentorBot
-- Answers common career questions
-- Escalates complex queries to human alumni
-- Learns from interactions to improve responses
-
-## 🚀 Deployment
-
-### Frontend Deployment
-```bash
-cd frontend
-npm run build
-# Deploy the 'dist' folder to your hosting service
-```
-
-### Backend Deployment
-```bash
-cd backend
-npm start
-# Deploy to your server (Heroku, AWS, etc.)
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 📝 License
-
-This project is licensed under the MIT License.
-
-## 🆘 Support
-
-For support and questions, please contact the development team or create an issue in the repository.
+A full-featured, role-based alumni engagement platform that connects **students**, **alumni**, and **institution admins** in one place — mentorship, project collaboration, funding, events, and real-time communication, all built on a modern web stack.
 
 ---
 
-**Built with ❤️ for the alumni community**
+## Why This Platform
 
-## 🔧 Troubleshooting
+Institutions lose touch with their alumni network shortly after graduation, and students miss out on the mentorship, funding, and real-world opportunities that alumni are often happy to provide. This platform closes that gap with a single system where:
 
-### Common Issues
+- **Students** find mentors, apply to alumni-led projects, request funding, and get AI-assisted career guidance.
+- **Alumni** give back through mentorship, freelance/project opportunities, financial contributions, and skill-sharing pods — and are recognized for it with a credits & badges system.
+- **Admins** get full visibility and control: user management, event scheduling, platform analytics, and moderation tools — all from one dashboard.
 
-1. **Port already in use**: Make sure ports 5000 and 5173 are available
-2. **MongoDB connection error**: Check your MongoDB URI in the .env file
-3. **Frontend build errors**: Ensure all dependencies are installed with `npm run install:all`
-4. **CORS errors**: Verify backend CORS configuration allows frontend origin
+---
 
-### Development Tips
+## Key Features
 
-- Use `npm run dev` to start both servers simultaneously
-- Check browser console for frontend errors
-- Check terminal for backend errors
-- Use MongoDB Compass to view database data
-- Use Postman to test API endpoints
+### For Admins
+- **User Management** — view, edit, block/unblock, bulk-import, and delete users across all roles
+- **Event Management** — create and manage events with automated email reminders
+- **Platform Analytics** — interactive charts on placements, engagement, and monthly activity trends
+- **Funding Oversight** — approve/reject student funding requests and track alumni contributions
+- **Freelancing Oversight** — monitor and moderate freelance listings between alumni and students
+- **Testimonials Moderation** — approve testimonials before they go public
+- **Live Chat** — direct communication with any user on the platform
+
+### For Alumni
+- **Profile & Portfolio** — skills, work history, social/professional links
+- **Post Projects** — list projects for students to apply to, and track applications
+- **Freelancing** — offer paid services/gigs to the student community
+- **Funding & Contributions** — fund student requests directly (Stripe-powered checkout)
+- **Skill Exchange Pods** — join or create small collaborative groups around shared skills
+- **Mentorship** — accept mentees, set mentee limits, and manage requests
+- **Credits, Levels & Badges** — a gamified recognition system for engagement
+- **Real-Time Chat** — 1:1 and group messaging with students
+- **Experience Sharing** — publish career stories/advice for the student community
+- **Testimonials** — give and receive endorsements
+
+### For Students
+- **Alumni Discovery** — search and connect with alumni by domain, batch, or company
+- **AI MentorBot** — instant answers to common career questions, with escalation to a real alumni mentor when needed
+- **Project Applications** — apply to alumni-posted projects and track progress
+- **Funding Requests** — request financial support, funded directly by contributing alumni
+- **Scholarships** — apply for and track scholarship status
+- **Skill Exchange Pods** — join collaborative peer groups
+- **Events** — register for networking and career events
+- **Real-Time Chat** — message alumni directly
+- **Testimonials** — build a portfolio of endorsements from mentors and collaborators
+
+### Platform-Wide
+- **Role-based authentication** (JWT) with protected routes per role
+- **Real-time messaging** via Socket.IO (chat, typing indicators, live notifications)
+- **Secure payments** via Stripe (funding contributions & checkout)
+- **Responsive, modern UI** built with Material-UI
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite, Material-UI (MUI), React Router, Axios, Recharts |
+| Backend | Node.js, Express.js |
+| Database | MongoDB (Mongoose ODM) |
+| Real-Time | Socket.IO |
+| Auth | JWT + bcrypt |
+| Payments | Stripe |
+| Email | Nodemailer |
+
+---
+
+## Architecture
+
+```
+alumni-networking-platform/
+├── frontend/              React (Vite) single-page app
+│   └── src/
+│       ├── components/
+│       │   ├── admin/     Admin-only screens
+│       │   ├── alumni/    Alumni-only screens
+│       │   ├── student/   Student-only screens
+│       │   ├── auth/      Login / Signup
+│       │   └── shared/    Chat, layout, and shared UI
+│       ├── contexts/      Auth state
+│       └── services/      API client (Axios)
+│
+└── backend/                Express REST API + Socket.IO server
+    └── server.js            Routes, MongoDB models, real-time chat
+```
+
+In production, the backend serves the built frontend directly, so the whole app runs as a single deployable service — no separate frontend hosting required.
+
+---
+
+## Live Demo
+
+| | |
+|---|---|
+| **URL** | _add your deployed Render URL here_ |
+| **Admin login** | `admin@test.com` / `admin123` |
+| **Alumni login** | `alumni@test.com` / `alumni123` |
+| **Student login** | `student@test.com` / `student123` |
+
+The login page has one-click demo account buttons — no need to type credentials manually.
+
+---
+
+## Getting Started (Local Development)
+
+**Prerequisites:** Node.js 18+, a MongoDB connection string (Atlas or local), Git.
+
+```bash
+# 1. Install all dependencies
+npm run install:all
+
+# 2. Configure environment
+# Create backend/.env with:
+#   MONGODB_URI=<your MongoDB connection string>
+#   JWT_SECRET=<any secret string>
+#   FRONTEND_URL=http://localhost:5173
+
+# 3. Run both frontend and backend together
+npm run dev
+```
+
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:5002
+- Health check: http://localhost:5002/api/health
+
+The backend automatically seeds demo admin/alumni/student accounts on first connection. To add richer demo data (testimonials, scholarships, freelancer listings, funding requests, experiences), run:
+
+```bash
+cd backend
+node seed-extra-data.js
+```
+
+---
+
+## Deployment
+
+This project is designed to deploy as a single web service (see `backend/server.js`, which serves the built frontend). It is currently configured for deployment on **Render**:
+
+- **Build command:** `cd frontend && npm install && npm run build && cd ../backend && npm install`
+- **Start command:** `cd backend && npm start`
+- **Required environment variables:** `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, plus `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` if payments are enabled.
+
+---
+
+## Security Notes
+
+- Passwords are hashed with bcrypt before storage.
+- All protected routes require a valid JWT, validated server-side per request.
+- Role-based access is enforced both on the frontend (route guards) and backend (per-endpoint checks).
+
+---
+
+## License
+
+MIT
