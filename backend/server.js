@@ -12,7 +12,7 @@ const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
-    origin: "http://localhost:5173",
+    origin: process.env.FRONTEND_URL || "*",
     methods: ["GET", "POST"]
   }
 });
@@ -40,20 +40,6 @@ const MONGODB_URI = process.env.MONGODB_URI;
 
 const fs = require('fs');
 const path = require("path");
-
-// Serve frontend build (only if it exists) to avoid interfering with API routes during development
-const distIndex = path.join(__dirname, 'dist', 'index.html');
-if (fs.existsSync(distIndex)) {
-  console.log('Serving frontend from:', path.join(__dirname, 'dist'));
-  app.use(express.static(path.join(__dirname, 'dist')));
-
-  // Catch-all route to serve index.html for client-side routing
-  app.get('*', (req, res) => {
-    res.sendFile(distIndex);
-  });
-} else {
-  console.log('No frontend build found at dist; skipping static file serving.');
-}
 
 // Remove in-memory storage - force MongoDB usage
 
@@ -1060,9 +1046,10 @@ const authenticateToken = (req, res, next) => {
       return res.status(403).json({ message: 'Invalid or expired token' });
     }
     console.log('JWT verified successfully, user:', user);
-    // Map userId to id for consistency
+    // Keep both `id` and `userId` populated - different routes read either one
     req.user = {
       id: user.userId,
+      userId: user.userId,
       email: user.email,
       role: user.role
     };
@@ -5305,8 +5292,8 @@ app.get('/api/testimonials', authenticateToken, async (req, res) => {
     
     res.json({
       testimonials,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
+      totalPages: Math.ceil(total / limitNum),
+      currentPage: pageNum,
       total
     });
   } catch (error) {
@@ -5552,6 +5539,22 @@ io.on('connection', (socket) => {
     }
   });
 });
+
+// Serve frontend build (only if it exists) - must be registered after all /api routes
+// so the SPA catch-all doesn't shadow the API.
+const distDir = path.join(__dirname, '..', 'frontend', 'dist');
+const distIndex = path.join(distDir, 'index.html');
+if (fs.existsSync(distIndex)) {
+  console.log('Serving frontend from:', distDir);
+  app.use(express.static(distDir));
+
+  // Catch-all route to serve index.html for client-side routing
+  app.get('*', (req, res) => {
+    res.sendFile(distIndex);
+  });
+} else {
+  console.log('No frontend build found at', distDir, '- skipping static file serving.');
+}
 
 // Start server
 server.listen(PORT, () => {

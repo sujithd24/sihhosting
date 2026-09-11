@@ -17,6 +17,8 @@ import {
   Divider,
   InputAdornment,
   IconButton,
+  Chip,
+  Stack,
 } from '@mui/material';
 import {
   Visibility,
@@ -87,6 +89,23 @@ const Login = () => {
   // Toggle password visibility
   const handleTogglePasswordVisibility = () => {
     setShowPassword(prev => !prev);
+  };
+
+  // Sample/demo accounts seeded by the backend on first run
+  const demoAccounts = [
+    { role: USER_ROLES.ADMIN, email: 'admin@test.com', password: 'admin123', label: 'Admin' },
+    { role: USER_ROLES.ALUMNI, email: 'alumni@test.com', password: 'alumni123', label: 'Alumni' },
+    { role: USER_ROLES.STUDENT, email: 'student@test.com', password: 'student123', label: 'Student' },
+  ];
+
+  // Fill the form with a demo account's credentials
+  const fillDemoAccount = (account) => {
+    setFormData({
+      email: account.email,
+      password: account.password,
+      role: account.role,
+    });
+    if (error) setError('');
   };
 
   // Handle form submission
@@ -309,15 +328,27 @@ const Login = () => {
               </Typography>
             </Box>
           </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary" align="center" display="block" mt={2}>
-              Login credentials for admin - Email:admin@test.com | Password:admin123
-            </Typography>
-            <Typography variant="caption" color="text.secondary" align="center" display="block">
-              Login credentials for alumni - Email:alumni@test.com | Password:alumni123
-            </Typography>
-            <Typography variant="caption" color="text.secondary" align="center" display="block">
-              Login credentials for student - Email:student@test.com | Password:student123
+          <Box mt={3}>
+            <Divider sx={{ mb: 1.5 }}>
+              <Typography variant="caption" color="text.secondary">
+                Demo Accounts
+              </Typography>
+            </Divider>
+            <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap>
+              {demoAccounts.map((account) => (
+                <Chip
+                  key={account.role}
+                  icon={getRoleIcon(account.role)}
+                  label={account.label}
+                  variant="outlined"
+                  clickable
+                  onClick={() => fillDemoAccount(account)}
+                  size="small"
+                />
+              ))}
+            </Stack>
+            <Typography variant="caption" color="text.secondary" align="center" display="block" mt={1}>
+              Click a role to autofill demo credentials, then click Sign In.
             </Typography>
           </Box>
         </CardContent>
