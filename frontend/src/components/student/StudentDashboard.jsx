@@ -275,7 +275,7 @@ const StudentDashboard = () => {
 
   // Data for charts
   const projectStatusData = [
-    { name: 'Applied', value: stats.appliedProjects, color: '#1976d2' },
+    { name: 'Applied', value: stats.appliedProjects, color: '#0284c7' },
     { name: 'Accepted', value: stats.acceptedProjects, color: '#2e7d32' },
     { name: 'Completed', value: stats.completedProjects, color: '#ff9800' },
   ];
@@ -574,8 +574,8 @@ const StudentDashboard = () => {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Bar dataKey="projects" fill="#1976d2" name="Projects" />
-                    <Bar dataKey="connections" fill="#dc004e" name="Connections" />
+                    <Bar dataKey="projects" fill="#0284c7" name="Projects" />
+                    <Bar dataKey="connections" fill="#0D9488" name="Connections" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

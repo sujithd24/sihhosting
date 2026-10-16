@@ -10,16 +10,14 @@ import {
   Link,
   Alert,
   CircularProgress,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Divider,
   InputAdornment,
   IconButton,
   Chip,
   Stack,
+  ButtonBase,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import {
   Visibility,
   VisibilityOff,
@@ -27,6 +25,13 @@ import {
   School as SchoolIcon,
   Work as WorkIcon,
   AdminPanelSettings as AdminIcon,
+  AutoAwesome as BrandIcon,
+  Diversity3 as MentorIcon,
+  RocketLaunch as ProjectIcon,
+  VolunteerActivism as FundingIcon,
+  EventAvailable as EventIcon,
+  MailOutline as MailIcon,
+  LockOutlined as LockIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
 import { USER_ROLES, ROUTES } from '../../constants';
@@ -179,30 +184,130 @@ const Login = () => {
     }
   };
 
+  const roleOptions = [
+    { value: USER_ROLES.STUDENT, label: 'Student', hint: 'Learn & grow', icon: <SchoolIcon /> },
+    { value: USER_ROLES.ALUMNI, label: 'Alumni', hint: 'Mentor & give back', icon: <WorkIcon /> },
+    { value: USER_ROLES.ADMIN, label: 'Admin', hint: 'Manage platform', icon: <AdminIcon /> },
+  ];
+
+  const highlights = [
+    { icon: <MentorIcon />, title: 'Mentorship', text: 'Match with alumni who have walked your path.' },
+    { icon: <ProjectIcon />, title: 'Real projects', text: 'Apply to alumni-led projects and freelance gigs.' },
+    { icon: <FundingIcon />, title: 'Funding', text: 'Request support, funded directly by alumni.' },
+    { icon: <EventIcon />, title: 'Events', text: 'Networking and career events in one place.' },
+  ];
+
   return (
     <Box
       sx={{
         minHeight: '100vh',
-        display: 'flex',
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', md: '1.1fr 1fr' },
         alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        padding: 2,
+        gap: { xs: 0, md: 6 },
+        px: { xs: 2, sm: 4, lg: 10 },
+        py: { xs: 4, md: 6 },
+        maxWidth: 1360,
+        mx: 'auto',
       }}
     >
+      {/* Hero */}
+      <Box sx={{ display: { xs: 'none', md: 'block' }, position: 'relative' }}>
+        <Box className="fade-up" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, mb: 4 }}>
+          <Box
+            sx={{
+              width: 44,
+              height: 44,
+              borderRadius: 3,
+              display: 'grid',
+              placeItems: 'center',
+              background: 'linear-gradient(135deg, #38BDF8, #0284C7)',
+              boxShadow: '0 12px 24px -8px rgba(6,182,212,0.6)',
+            }}
+          >
+            <BrandIcon sx={{ color: '#fff' }} />
+          </Box>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.25rem', letterSpacing: '-0.01em' }}>AlumniConnect</Typography>
+        </Box>
+
+        <Typography
+          component="h1"
+          className="fade-up"
+          sx={{
+            fontSize: { md: '3rem', lg: '3.75rem' },
+            fontWeight: 800,
+            lineHeight: 1.05,
+            letterSpacing: '-0.035em',
+            mb: 2.5,
+            animationDelay: '80ms',
+          }}
+        >
+          Where graduates and students{' '}
+          <Box component="span" className="text-gradient">grow together.</Box>
+        </Typography>
+        <Typography
+          className="fade-up"
+          sx={{ fontSize: '1.125rem', color: 'text.secondary', maxWidth: 520, mb: 5, animationDelay: '160ms' }}
+        >
+          Mentorship, projects, funding and events, all in one place where your institution's network can actually connect.
+        </Typography>
+
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, maxWidth: 560 }}>
+          {highlights.map((item, i) => (
+            <Box
+              key={item.title}
+              className="fade-up"
+              sx={{
+                p: 2.25,
+                borderRadius: 4,
+                bgcolor: alpha('#FFFFFF', 0.6),
+                backdropFilter: 'blur(12px)',
+                border: `1px solid ${alpha('#FFFFFF', 0.8)}`,
+                boxShadow: '0 8px 24px -12px rgba(15,23,42,0.15)',
+                transition: 'transform .4s cubic-bezier(.22,1,.36,1), box-shadow .4s',
+                animationDelay: `${260 + i * 90}ms`,
+                '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 18px 36px -14px rgba(2,132,199,0.35)' },
+              }}
+            >
+              <Box
+                sx={{
+                  width: 36,
+                  height: 36,
+                  mb: 1.25,
+                  borderRadius: 2.5,
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: 'primary.main',
+                  bgcolor: alpha('#0284c7', 0.1),
+                }}
+              >
+                {item.icon}
+              </Box>
+              <Typography sx={{ fontWeight: 700, mb: 0.25 }}>{item.title}</Typography>
+              <Typography variant="body2" color="text.secondary">{item.text}</Typography>
+            </Box>
+          ))}
+        </Box>
+      </Box>
+
+      {/* Form card */}
       <Card
+        className="fade-up"
         sx={{
-          maxWidth: 400,
           width: '100%',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-          borderRadius: 2,
+          maxWidth: 460,
+          mx: 'auto',
+          borderRadius: 6,
+          animationDelay: '120ms',
+          boxShadow: '0 40px 80px -24px rgba(2,132,199,0.35)',
+          '&:hover': { transform: 'none', boxShadow: '0 40px 80px -24px rgba(2,132,199,0.35)' },
         }}
       >
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 3, sm: 4.5 } }}>
           {/* Header */}
-          <Box textAlign="center" mb={3}>
-            <Typography variant="h4" component="h1" gutterBottom>
-              Welcome Back
+          <Box mb={3}>
+            <Typography variant="h4" component="h2" sx={{ mb: 0.5 }}>
+              Welcome back
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Sign in to your Alumni Network account
@@ -225,6 +330,45 @@ const Login = () => {
 
           {/* Login Form */}
           <Box component="form" onSubmit={handleSubmit}>
+            {/* Role Selection */}
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              I am a…
+            </Typography>
+            <Box role="radiogroup" aria-label="Select your role" sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.25, mb: 1 }}>
+              {roleOptions.map((option) => {
+                const selected = formData.role === option.value;
+                return (
+                  <ButtonBase
+                    key={option.value}
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => handleChange({ target: { name: 'role', value: option.value } })}
+                    sx={{
+                      flexDirection: 'column',
+                      gap: 0.5,
+                      py: 1.5,
+                      px: 1,
+                      borderRadius: 3,
+                      border: '1.5px solid',
+                      borderColor: selected ? 'primary.main' : alpha('#0F172A', 0.1),
+                      bgcolor: selected ? alpha('#0284c7', 0.08) : alpha('#FFFFFF', 0.7),
+                      color: selected ? 'primary.main' : 'text.secondary',
+                      boxShadow: selected ? `0 0 0 4px ${alpha('#0284c7', 0.12)}` : 'none',
+                      transition: 'all .3s cubic-bezier(.22,1,.36,1)',
+                      '&:hover': { borderColor: 'primary.light', transform: 'translateY(-2px)' },
+                      '& svg': { transition: 'transform .3s', transform: selected ? 'scale(1.15)' : 'none' },
+                    }}
+                  >
+                    {option.icon}
+                    <Typography sx={{ fontSize: 13, fontWeight: 700, color: selected ? 'primary.main' : 'text.primary' }}>
+                      {option.label}
+                    </Typography>
+                    <Typography sx={{ fontSize: 11, lineHeight: 1.2 }}>{option.hint}</Typography>
+                  </ButtonBase>
+                );
+              })}
+            </Box>
+
             {/* Email Field */}
             <TextField
               fullWidth
@@ -237,6 +381,13 @@ const Login = () => {
               required
               autoComplete="email"
               autoFocus
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <MailIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
             />
 
             {/* Password Field */}
@@ -251,11 +402,17 @@ const Login = () => {
               required
               autoComplete="current-password"
               InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LockIcon fontSize="small" />
+                  </InputAdornment>
+                ),
                 endAdornment: (
                   <InputAdornment position="end">
                     <IconButton
                       onClick={handleTogglePasswordVisibility}
                       edge="end"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <VisibilityOff /> : <Visibility />}
                     </IconButton>
@@ -264,36 +421,6 @@ const Login = () => {
               }}
             />
 
-            {/* Role Selection */}
-            <FormControl fullWidth margin="normal" required>
-              <InputLabel>Select Your Role</InputLabel>
-              <Select
-                name="role"
-                value={formData.role}
-                onChange={handleChange}
-                label="Select Your Role"
-              >
-                <MenuItem value={USER_ROLES.ADMIN}>
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <AdminIcon color="primary" />
-                    <Typography>Admin</Typography>
-                  </Box>
-                </MenuItem>
-                <MenuItem value={USER_ROLES.ALUMNI}>
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <WorkIcon color="primary" />
-                    <Typography>Alumni</Typography>
-                  </Box>
-                </MenuItem>
-                <MenuItem value={USER_ROLES.STUDENT}>
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <SchoolIcon color="primary" />
-                    <Typography>Student</Typography>
-                  </Box>
-                </MenuItem>
-              </Select>
-            </FormControl>
-
             {/* Login Button */}
             <Button
               type="submit"
@@ -301,27 +428,26 @@ const Login = () => {
               variant="contained"
               size="large"
               disabled={loading}
-              startIcon={loading ? <CircularProgress size={20} /> : getRoleIcon(formData.role)}
-              sx={{ mt: 3, mb: 2, py: 1.5 }}
+              startIcon={loading ? <CircularProgress size={20} color="inherit" /> : getRoleIcon(formData.role)}
+              sx={{
+                mt: 3,
+                mb: 2,
+                py: 1.5,
+                background: 'linear-gradient(100deg, #0284c7, #0284C7 60%, #0369A1)',
+              }}
             >
               {loading ? 'Signing In...' : 'Sign In'}
             </Button>
 
-            {/* Divider */}
-            <Divider sx={{ my: 2 }}>
-              <Typography variant="body2" color="text.secondary">
-                OR
-              </Typography>
-            </Divider>
-
             {/* Sign Up Link */}
             <Box textAlign="center">
-              <Typography variant="body2">
+              <Typography variant="body2" color="text.secondary">
                 Don't have an account?{' '}
                 <Link
                   component={RouterLink}
                   to={ROUTES.SIGNUP}
                   underline="hover"
+                  sx={{ fontWeight: 700 }}
                 >
                   Sign up here
                 </Link>

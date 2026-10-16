@@ -216,30 +216,48 @@ const Signup = () => {
     <Box
       sx={{
         minHeight: '100vh',
-        width: '100vw',
+        width: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        padding: 2,
+        px: 2,
+        py: { xs: 4, md: 6 },
         margin: 0,
         boxSizing: 'border-box',
       }}
     >
       <Card
+        className="fade-up"
         sx={{
-          maxWidth: 600,
+          maxWidth: 640,
           width: '100%',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-          borderRadius: 3,
+          borderRadius: 6,
           mx: 'auto',
+          boxShadow: '0 40px 80px -24px rgba(2,132,199,0.35)',
+          '&:hover': { transform: 'none', boxShadow: '0 40px 80px -24px rgba(2,132,199,0.35)' },
         }}
       >
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 3, sm: 5 } }}>
           {/* Header */}
           <Box textAlign="center" mb={3}>
+            <Box
+              sx={{
+                width: 52,
+                height: 52,
+                mx: 'auto',
+                mb: 2,
+                borderRadius: 3.5,
+                display: 'grid',
+                placeItems: 'center',
+                background: 'linear-gradient(135deg, #38BDF8, #0284C7)',
+                boxShadow: '0 12px 24px -8px rgba(6,182,212,0.6)',
+              }}
+              className="float-y"
+            >
+              <SignupIcon sx={{ color: '#fff' }} />
+            </Box>
             <Typography variant="h4" component="h1" gutterBottom>
-              Join Our Network
+              Join Our <Box component="span" className="text-gradient">Network</Box>
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Create your Alumni Network account

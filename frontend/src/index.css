@@ -1,68 +1,299 @@
+/* ==========================================================
+   Global tokens, animated background, scroll & page motion.
+   Component styling lives in src/theme.js (MUI theme).
+   ========================================================== */
+
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  --brand-primary: #0284c7;
+  --brand-teal: #38bdf8;
+  --brand-accent: #0d9488;
+  --brand-cyan: #67e8f9;
+  --ink: #0f172a;
+  --canvas: #f6fafd;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Written by AnimatedBackground.jsx */
+  --scroll-y: 0;
+  --scroll-p: 0;
+  --grid-y: 0px;
+  --mx: 50vw;
+  --my: 30vh;
+
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   line-height: 1.5;
-  font-weight: 400;
-  color: #213547;
-  background-color: #f5f5f5;
+  color: var(--ink);
+  background-color: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-html, body {
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
   margin: 0;
   padding: 0;
   min-width: 320px;
   min-height: 100vh;
   width: 100%;
-  box-sizing: border-box;
-  background-color: #f5f5f5;
-  color: #213547;
-  overflow-x: hidden;
+  background-color: var(--canvas);
 }
 
-* {
-  box-sizing: border-box;
+/* Hidden on <html> only: "hidden" on <body> too would turn body into the
+   scroll container, and window scroll events (parallax, progress) would never fire */
+html {
+  overflow-x: hidden;
+}
+body {
+  overflow-x: clip;
 }
 
 #root {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 100vh;
-  background-color: #f5f5f5;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+::selection {
+  background: rgba(2, 132, 199, 0.18);
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
+/* Slim scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.22) transparent;
 }
-button:hover {
-  border-color: #646cff;
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.2);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(2, 132, 199, 0.45);
 }
 
-/* Force light background across app */
+/* ---------- Animated background ---------- */
+
+.bg-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(6, 182, 212, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(103, 232, 249, 0.08), transparent 60%),
+    var(--canvas);
+}
+
+.bg-layer {
+  position: absolute;
+  inset: -20vh -10vw;
+  will-change: transform;
+}
+.bg-layer--far {
+  transform: translate3d(0, calc(var(--scroll-y) * -0.06px), 0);
+}
+.bg-layer--near {
+  transform: translate3d(0, calc(var(--scroll-y) * -0.18px), 0) rotate(calc(var(--scroll-p) * 12deg));
+}
+
+.bg-blob {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  opacity: 0.38;
+  will-change: transform;
+  animation: blob-drift 26s var(--ease-out) infinite alternate;
+}
+.bg-blob--indigo {
+  top: 0;
+  left: -6vmax;
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.55), transparent 62%);
+}
+.bg-blob--sky {
+  bottom: -4vmax;
+  right: 8vmax;
+  background: radial-gradient(circle at center, rgba(103, 232, 249, 0.4), transparent 62%);
+  animation-duration: 32s;
+  animation-delay: -8s;
+}
+.bg-blob--violet {
+  top: 18vh;
+  right: -8vmax;
+  width: 38vmax;
+  height: 38vmax;
+  background: radial-gradient(circle at center, rgba(14, 165, 233, 0.5), transparent 62%);
+  animation-duration: 22s;
+  animation-delay: -4s;
+}
+.bg-blob--pink {
+  bottom: 6vh;
+  left: 22vw;
+  width: 30vmax;
+  height: 30vmax;
+  background: radial-gradient(circle at center, rgba(165, 180, 252, 0.32), transparent 62%);
+  animation-duration: 28s;
+  animation-delay: -14s;
+}
+
+@keyframes blob-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6vmax, -4vmax, 0) scale(1.08); }
+  66% { transform: translate3d(-4vmax, 5vmax, 0) scale(0.94); }
+  100% { transform: translate3d(3vmax, 2vmax, 0) scale(1.04); }
+}
+
+/* Warm wash that fades in as you scroll down the page */
+.bg-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(800px 500px at 80% 90%, rgba(165, 180, 252, 0.12), transparent 60%),
+    radial-gradient(700px 500px at 10% 20%, rgba(245, 158, 11, 0.08), transparent 60%);
+  opacity: var(--scroll-p);
+}
+
+.bg-grid {
+  position: absolute;
+  inset: -48px 0;
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: translate3d(0, var(--grid-y), 0);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 30%, transparent 85%);
+}
+
+.bg-spotlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(125, 211, 252, 0.16), transparent 65%);
+  transform: translate3d(var(--mx), var(--my), 0);
+  transition: transform 0.6s var(--ease-out);
+}
+@media (hover: none) {
+  .bg-spotlight { display: none; }
+}
+
+/* ---------- Scroll progress ---------- */
+
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1400;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--scroll-p));
+  background: linear-gradient(90deg, var(--brand-primary), var(--brand-teal), var(--brand-accent));
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.5);
+  pointer-events: none;
+}
+
+/* ---------- Page transitions ---------- */
+
+/* Animate the page content, not the sidebar (it stays put between pages).
+   fill-mode "backwards" leaves no transform behind, so position:fixed
+   children keep working once the animation ends. */
+.route-view > * > :not(.MuiDrawer-root) {
+  animation: page-in 0.7s var(--ease-out) backwards;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+/* ---------- Scroll reveal (see hooks/useScrollReveal.js) ---------- */
+
+[data-reveal='pending'] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0) scale(0.985);
+}
+[data-reveal='in'] {
+  animation: reveal-in 0.8s var(--ease-out) var(--reveal-delay, 0ms) backwards;
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+  }
+}
+
+/* ---------- Reusable helpers ---------- */
+
+.text-gradient {
+  background: linear-gradient(100deg, var(--brand-primary), var(--brand-teal) 45%, var(--brand-accent));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-pan 6s linear infinite;
+}
+@keyframes gradient-pan {
+  to { background-position: 200% center; }
+}
+
+.float-y {
+  animation: float-y 6s ease-in-out infinite;
+}
+@keyframes float-y {
+  50% { transform: translateY(-12px); }
+}
+
+.fade-up {
+  animation: page-in 0.8s var(--ease-out) backwards;
+}
+
+.sidebar-item-enter {
+  animation: slide-in 0.55s var(--ease-out) backwards;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+}
+
+/* ---------- Accessibility ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .bg-layer,
+  .bg-grid { transform: none !important; }
+  [data-reveal='pending'] { opacity: 1; transform: none; }
+}

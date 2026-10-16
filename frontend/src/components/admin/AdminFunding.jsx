@@ -318,7 +318,7 @@ const AdminFunding = () => {
         <Grid container spacing={3} mb={4}>
           <Grid item xs={12} sm={6} md={2.4}>
             <Card sx={{ 
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)',
               color: 'white',
               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
             }}>

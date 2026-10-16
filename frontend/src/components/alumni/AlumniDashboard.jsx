@@ -361,7 +361,7 @@ const AlumniDashboard = () => {
 
   // Data for charts
   const projectStatusData = [
-    { name: 'Active', value: stats.activeProjects, color: '#1976d2' },
+    { name: 'Active', value: stats.activeProjects, color: '#0284c7' },
     { name: 'Completed', value: stats.completedProjects, color: '#2e7d32' },
   ];
 
@@ -765,7 +765,7 @@ const AlumniDashboard = () => {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Bar dataKey="credits" fill="#1976d2" />
+                    <Bar dataKey="credits" fill="#0284c7" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

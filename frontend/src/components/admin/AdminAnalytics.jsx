@@ -157,8 +157,8 @@ const AdminAnalytics = () => {
 
   // Dynamic data for charts
   const userDistributionData = [
-    { name: 'Alumni', value: stats.totalAlumni, color: '#1976d2' },
-    { name: 'Students', value: stats.totalStudents, color: '#dc004e' },
+    { name: 'Alumni', value: stats.totalAlumni, color: '#0284c7' },
+    { name: 'Students', value: stats.totalStudents, color: '#0D9488' },
   ];
 
   return (
@@ -345,7 +345,7 @@ const AdminAnalytics = () => {
                     <XAxis dataKey="year" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Line type="monotone" dataKey="rate" stroke="#1976d2" strokeWidth={2} />
+                    <Line type="monotone" dataKey="rate" stroke="#0284c7" strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -365,9 +365,9 @@ const AdminAnalytics = () => {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Bar dataKey="events" fill="#1976d2" name="Events" />
-                    <Bar dataKey="projects" fill="#dc004e" name="Projects" />
-                    <Bar dataKey="connections" fill="#2e7d32" name="Connections" />
+                    <Bar dataKey="events" fill="#0284c7" name="Events" />
+                    <Bar dataKey="projects" fill="#0D9488" name="Projects" />
+                    <Bar dataKey="connections" fill="#F59E0B" name="Connections" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

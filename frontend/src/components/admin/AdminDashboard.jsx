@@ -122,8 +122,8 @@ const AdminDashboard = () => {
 
   // Data for charts
   const userDistributionData = [
-    { name: 'Alumni', value: stats.totalAlumni, color: '#1976d2' },
-    { name: 'Students', value: stats.totalStudents, color: '#dc004e' },
+    { name: 'Alumni', value: stats.totalAlumni, color: '#0284c7' },
+    { name: 'Students', value: stats.totalStudents, color: '#0D9488' },
   ];
 
   // Dynamic placement data based on actual stats
@@ -224,7 +224,7 @@ const AdminDashboard = () => {
         <Grid container spacing={3} mb={4}>
           <Grid item xs={12} sm={6} md={3}>
             <Card sx={{ 
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)',
               color: 'white',
               '&:hover': { transform: 'translateY(-4px)', transition: 'transform 0.2s' }
             }}>
@@ -448,7 +448,7 @@ const AdminDashboard = () => {
                     <XAxis dataKey="year" />
                     <YAxis />
                     <RechartsTooltip />
-                    <Bar dataKey="rate" fill="#1976d2" />
+                    <Bar dataKey="rate" fill="#0284c7" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
