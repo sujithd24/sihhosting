@@ -35,7 +35,7 @@ import {
 } from '@mui/icons-material';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../contexts/AuthContext';
-import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI, usersAPI, fundingAPI, mentorshipsAPI, testimonialsAPI } from '../../services/api';
+import { projectsAPI, eventsAPI, creditsAPI, podsAPI, authAPI, usersAPI, fundingAPI, mentorshipsAPI, testimonialsAPI, SOCKET_URL } from '../../services/api';
 import { io } from 'socket.io-client';
 import Layout from '../shared/Layout';
 import Sidebar from '../shared/Sidebar';
@@ -90,7 +90,7 @@ const AlumniDashboard = () => {
   useEffect(() => {
     loadDashboardData();
     // socket for funding updates
-    const s = io('http://localhost:5002');
+    const s = io(SOCKET_URL);
     s.on('funding_update', (payload) => {
       setFundingRequests(prev => prev.map(r => (r._id === payload.requestId ? { ...r, fulfilledAmount: payload.fulfilledAmount, status: payload.status } : r)));
       // reload totals quietly

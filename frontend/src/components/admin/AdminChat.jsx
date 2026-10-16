@@ -44,7 +44,7 @@ import {
   Close as CloseIcon,
 } from '@mui/icons-material';
 import { io } from 'socket.io-client';
-import { chatAPI, usersAPI } from '../../services/api';
+import { chatAPI, usersAPI, SOCKET_URL } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { processMessages, decryptMessage } from '../../utils/messageUtils';
 import Layout from '../shared/Layout';
@@ -83,7 +83,7 @@ const AdminChat = () => {
   // Initialize Socket.IO connection
   useEffect(() => {
     if (user) {
-      const newSocket = io('http://localhost:5002');
+      const newSocket = io(SOCKET_URL);
       setSocket(newSocket);
 
       // Join user room

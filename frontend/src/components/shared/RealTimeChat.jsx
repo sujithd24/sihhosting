@@ -23,7 +23,7 @@ import {
   Person as PersonIcon,
 } from '@mui/icons-material';
 import { io } from 'socket.io-client';
-import { chatAPI } from '../../services/api';
+import { chatAPI, SOCKET_URL } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { processMessages, decryptMessage } from '../../utils/messageUtils';
 import MessageBubble from './MessageBubble';
@@ -47,7 +47,7 @@ const RealTimeChat = ({ open, onClose, selectedUser }) => {
   // Initialize socket connection
   useEffect(() => {
     if (open && user) {
-      const newSocket = io('http://localhost:5002');
+      const newSocket = io(SOCKET_URL);
       setSocket(newSocket);
 
       // Join user room

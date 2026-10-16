@@ -1,8 +1,17 @@
 import axios from 'axios';
 
-// Base URL for API endpoints - update this to match your backend server
+// Backend origin. In production the Express server serves this build itself,
+// so the API lives on the same origin as the page ('' = relative URLs).
+// In `npm run dev` the Vite server is separate, so point at the local backend.
+// Set VITE_BACKEND_URL at build time only if the backend is hosted elsewhere.
+const BACKEND_ORIGIN = (
+  import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.DEV ? 'http://localhost:5002' : '')
+).replace(/\/$/, '');
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5002/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || `${BACKEND_ORIGIN}/api`;
+
+// Socket.IO server URL (undefined = connect to the page's own origin)
+export const SOCKET_URL = BACKEND_ORIGIN || undefined;
 
 // Log the resolved API base URL (helps when env is missing)
 console.log('API base URL:', API_BASE_URL);
